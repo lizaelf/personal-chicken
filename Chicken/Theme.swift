@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum Theme {
     // MARK: Color — keep in sync with `web/index.html` :root
@@ -99,13 +100,14 @@ enum Theme {
     }
 
     enum Text {
-        static let countdown = Font.workear(size: Size.countdown, relativeTo: .largeTitle)
-        static let display = Font.workear(size: Size.display, relativeTo: .largeTitle)
-        static let pickerMark = Font.workear(size: Size.pickerMark, relativeTo: .largeTitle)
-        static let picker = Font.workear(size: Size.picker, relativeTo: .largeTitle)
+        // Numbers on their own are set in the heading face.
+        static let countdown = Font.heading(size: Size.countdown, relativeTo: .largeTitle)
+        static let display = Font.heading(size: Size.display, relativeTo: .largeTitle)
+        static let pickerMark = Font.heading(size: Size.pickerMark, relativeTo: .largeTitle)
+        static let picker = Font.heading(size: Size.picker, relativeTo: .largeTitle)
         static let charm = Font.workear(size: Size.charm, relativeTo: .title)
-        static let stat = Font.workear(size: Size.stat, relativeTo: .title)
-        static let streak = Font.workear(size: Size.streak, relativeTo: .title)
+        static let stat = Font.heading(size: Size.stat, relativeTo: .title)
+        static let streak = Font.heading(size: Size.streak, relativeTo: .title)
         // Titles and buttons are set in a plain, classic face; Workear keeps its hand-drawn voice in the rest.
         static let title = Font.heading(size: Size.title, relativeTo: .title)
         static let title2 = Font.heading(size: Size.title2, relativeTo: .title2)
@@ -116,6 +118,7 @@ enum Theme {
         static let callout = Font.workear(size: Size.callout, relativeTo: .body)
         static let chip = Font.workear(size: Size.chip, relativeTo: .caption)
         static let caption = Font.workear(size: Size.caption, relativeTo: .caption)
+        static let tab = Font.heading(size: Size.body, relativeTo: .body)
     }
 
     /// Figma radii: 16 chips/icon, 18 tabs, 20 CTAs, 30 cards.
@@ -145,12 +148,60 @@ extension View {
 }
 
 extension Font {
+    /// Workear for words. Its digits are handed to Wix Madefor Display, so every number in the app reads in the heading face.
     static func workear(size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
-        .custom("Workear Font", size: size, relativeTo: textStyle)
+        Font(UIFont.workearWithHeadingDigits(size: size, textStyle: textStyle.uiTextStyle))
     }
 
     /// Wix Madefor Display (SIL Open Font License), semibold, for titles and buttons.
     static func heading(size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
         .custom("Wix Madefor Display", size: size, relativeTo: textStyle).weight(.semibold)
+    }
+}
+
+extension UIFont {
+    static let headingFamily = "Wix Madefor Display"
+    /// Digits and the signs that sit inside a number ("+7.3", "12,480", "1/2", "4:05").
+    static let numberCharacters = "0123456789+\u{2212}.,:/%"
+
+    /// Wix Madefor Display at `size`, for numbers drawn by UIKit.
+    static func headingFont(size: CGFloat, weight: UIFont.Weight = .semibold) -> UIFont {
+        let descriptor = UIFontDescriptor(fontAttributes: [
+            .family: headingFamily,
+            .traits: [UIFontDescriptor.TraitKey.weight: weight],
+        ])
+        return UIFont(descriptor: descriptor, size: size)
+    }
+
+    /// Workear, limited to every character but the digits and number signs, which fall through to Wix Madefor Display.
+    /// Scales with Dynamic Type like the text style it stands for.
+    static func workearWithHeadingDigits(size: CGFloat, textStyle: UIFont.TextStyle) -> UIFont {
+        guard let workear = UIFont(name: "Workear Font", size: size) else { return .systemFont(ofSize: size) }
+        let covered = (CTFontCopyCharacterSet(workear as CTFont) as CharacterSet)
+            .subtracting(CharacterSet(charactersIn: Self.numberCharacters))
+        let digits = headingFont(size: size, weight: .medium).fontDescriptor
+        let descriptor = workear.fontDescriptor.addingAttributes([
+            .characterSet: covered,
+            .cascadeList: [digits],
+        ])
+        return UIFontMetrics(forTextStyle: textStyle).scaledFont(for: UIFont(descriptor: descriptor, size: size))
+    }
+}
+
+extension Font.TextStyle {
+    var uiTextStyle: UIFont.TextStyle {
+        switch self {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .subheadline: .subheadline
+        case .callout: .callout
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        default: .body
+        }
     }
 }

@@ -540,7 +540,7 @@ struct ChickenTabBar: View {
                         }
                     } label: {
                         Text(tab.title)
-                            .font(Theme.Text.body)
+                            .font(Theme.Text.tab)
                             .foregroundStyle(tab == selected ? Theme.fgInverse : Theme.fgSecondary)
                             .frame(maxWidth: .infinity)
                             .frame(height: Theme.Space.tabHeight)
@@ -736,7 +736,7 @@ private final class DrumColumn: UIScrollView, UIScrollViewDelegate {
         decelerationRate = .fast
         clipsToBounds = true
         delegate = self
-        let font = UIFont(name: "Workear Font", size: 34) ?? .systemFont(ofSize: 34)
+        let font = UIFont.headingFont(size: 34)
         labels = values.map { value in
             let label = UILabel()
             label.text = "\(value)"
