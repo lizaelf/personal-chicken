@@ -405,6 +405,8 @@ struct DuneCardBackground: View {
     var duneHeight: CGFloat = 257
     var centerPeach = true
     var showDune = true
+    /// Paper grain over the fill that redraws at 12 fps, like a hand-drawn background behind the chicken.
+    var boils = false
 
     var body: some View {
         GeometryReader { geo in
@@ -433,7 +435,90 @@ struct DuneCardBackground: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
+                if boils {
+                    BoilingPaperTexture()
+                        .frame(width: size.width, height: size.height)
+                }
             }
+        }
+    }
+}
+
+/// Plays an animation on whole frames, 12 a second by default, like hand-drawn animation.
+/// The curve and the length are the base animation's; only the in-between frames are dropped.
+struct FrameByFrameAnimation: CustomAnimation {
+    let base: Animation
+    var fps: Double = 12
+
+    func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+        let held = (time * fps).rounded(.down) / fps
+        return base.animate(value: value, time: held, context: &context)
+    }
+}
+
+extension Animation {
+    /// `base`, played on whole frames at `fps` (see `FrameByFrameAnimation`).
+    static func frameByFrame(_ base: Animation, fps: Double = 12) -> Animation {
+        Animation(FrameByFrameAnimation(base: base, fps: fps))
+    }
+}
+
+/// The rice-paper grain behind the chicken, redrawn 8 times a second in a short loop of poses
+/// (the "boil" of frame-by-frame animation). Holds still when Reduce Motion is on.
+struct BoilingPaperTexture: View {
+    var fps: Double = 8
+    /// One tile of grain, in points. Half the texture's pixel size, so the grain reads fine on the card.
+    private static let tile = CGSize(width: 236, height: 512)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Each pose mirrors and nudges the grain, so every frame reads as freshly drawn paper.
+    private static let poses: [(flipX: Bool, flipY: Bool, offset: CGSize)] = [
+        (false, false, .zero),
+        (true, false, CGSize(width: 7, height: -9)),
+        (false, true, CGSize(width: -8, height: 5)),
+        (true, true, CGSize(width: 4, height: 8)),
+    ]
+
+    var body: some View {
+        Group {
+            if reduceMotion {
+                grain(pose: 0)
+            } else {
+                TimelineView(.periodic(from: .distantPast, by: 1 / fps)) { context in
+                    let frame = Int(context.date.timeIntervalSinceReferenceDate * fps)
+                    grain(pose: frame % Self.poses.count)
+                }
+            }
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Tiles the grain, mirroring every other tile so the edges always meet without a seam.
+    private func grain(pose index: Int) -> some View {
+        let pose = Self.poses[index]
+        let tile = Self.tile
+        return GeometryReader { geo in
+            let columns = Int((geo.size.width / tile.width).rounded(.up)) + 2
+            let rows = Int((geo.size.height / tile.height).rounded(.up)) + 2
+            VStack(spacing: 0) {
+                ForEach(0..<rows, id: \.self) { row in
+                    HStack(spacing: 0) {
+                        ForEach(0..<columns, id: \.self) { column in
+                            Image("PaperTexture")
+                                .resizable()
+                                .frame(width: tile.width, height: tile.height)
+                                .scaleEffect(
+                                    x: (column % 2 == 0) == pose.flipX ? -1 : 1,
+                                    y: (row % 2 == 0) == pose.flipY ? -1 : 1
+                                )
+                                .blendMode(.multiply)
+                        }
+                    }
+                }
+            }
+            .offset(x: -tile.width + pose.offset.width, y: -tile.height + pose.offset.height)
         }
     }
 }
@@ -450,7 +535,7 @@ struct ChickenTabBar: View {
             HStack(spacing: Theme.Space.tabGap) {
                 ForEach(HomeTab.allCases) { tab in
                     Button {
-                        withAnimation(.easeOut(duration: 0.12)) {
+                        withAnimation(.frameByFrame(.easeOut(duration: 0.25))) {
                             selected = tab
                         }
                     } label: {
@@ -471,7 +556,7 @@ struct ChickenTabBar: View {
             }
             .padding(.horizontal, Theme.Space.gutter)
             .padding(.bottom, Theme.Space.homeBar - 32)
-            .animation(.easeOut(duration: 0.12), value: selected)
+            .animation(.frameByFrame(.easeOut(duration: 0.25)), value: selected)
         }
         .ignoresSafeArea(edges: .bottom)
         .background {

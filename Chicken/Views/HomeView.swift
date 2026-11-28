@@ -110,7 +110,7 @@ struct HomeView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .animation(.spring(duration: 0.4, bounce: 0), value: showingWeightSheet)
+            .animation(.frameByFrame(.spring(duration: 0.4, bounce: 0)), value: showingWeightSheet)
         }
         .sensoryFeedback(.selection, trigger: selectedTab)
         .sensoryFeedback(.selection, trigger: selectedDay)
@@ -488,10 +488,10 @@ struct HomeView: View {
                 else if dx >= threshold { next -= 1 }
                 next = min(max(next, 0), homeDays.count - 1)
                 if next == index {
-                    withAnimation(.easeInOut(duration: 0.35)) { cardDrag = 0 }
+                    withAnimation(.frameByFrame(.easeInOut(duration: 0.35))) { cardDrag = 0 }
                 } else {
                     let landed = homeDays[next].id
-                    withAnimation(.easeInOut(duration: 0.35)) {
+                    withAnimation(.frameByFrame(.easeInOut(duration: 0.35))) {
                         cardDrag = CGFloat(index - next) * pageWidth
                     } completion: {
                         var transaction = Transaction()
@@ -588,7 +588,7 @@ struct HomeView: View {
         .frame(width: width)
         .frame(maxHeight: .infinity)
         .background {
-            DuneCardBackground(centerPeach: false)
+            DuneCardBackground(centerPeach: false, boils: true)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous))
                 .chickenShadow()
         }
@@ -607,7 +607,7 @@ struct HomeView: View {
         .frame(width: width)
         .frame(maxHeight: .infinity)
         .background {
-            DuneCardBackground(showDune: false)
+            DuneCardBackground(showDune: false, boils: true)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous))
         .chickenShadow()
@@ -645,7 +645,7 @@ struct HomeView: View {
         )
         .chickenShadow()
         .padding(.horizontal, Theme.Space.gutter)
-        .animation(.easeInOut(duration: 0.25), value: selectedDay)
+        .animation(.frameByFrame(.easeInOut(duration: 0.25)), value: selectedDay)
     }
 
     private func weightFilled(_ kg: Double, showsTrend: Bool = true) -> some View {
@@ -922,7 +922,7 @@ struct HomeView: View {
     private var notificationsContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             ChickenScreenHeader(title: "Notifications") {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(.frameByFrame(.easeInOut(duration: 0.25))) {
                     showingNotifications = false
                 }
             } trailing: {
@@ -1030,7 +1030,7 @@ struct HomeView: View {
     private var settingsContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             ChickenScreenHeader(title: "Settings") {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(.frameByFrame(.easeInOut(duration: 0.25))) {
                     showingSettings = false
                 }
             }
@@ -1042,7 +1042,7 @@ struct HomeView: View {
                             title: "Notifications",
                             value: notes.count > 0 ? "\(notes.count)" : nil
                         ) {
-                            withAnimation(.easeInOut(duration: 0.2)) {
+                            withAnimation(.frameByFrame(.easeInOut(duration: 0.25))) {
                                 showingSettings = false
                                 showingNotifications = true
                             }
@@ -1150,7 +1150,7 @@ struct HomeView: View {
 
     private var profileButton: some View {
         ChickenAvatarButton {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(.frameByFrame(.easeInOut(duration: 0.25))) {
                 showingNotifications = false
                 showingSettings = true
             }

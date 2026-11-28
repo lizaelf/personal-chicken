@@ -36,7 +36,7 @@ struct RootView: View {
                     ))
             case .countdown:
                 CountdownView(session: session)
-                    .background { PaperBackground() }
+                    .background { BoilingPaperBackground() }
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
                     .zIndex(2)
             case .workout:
@@ -67,7 +67,12 @@ struct RootView: View {
 
     @ViewBuilder
     private var rootBackground: some View {
-        PaperBackground()
+        if session.phase != .home {
+            // From the countdown to the finish the paper grain boils, as it does behind the chicken on home.
+            BoilingPaperBackground()
+        } else {
+            PaperBackground()
+        }
     }
 
     private func keepScreenAwake(_ phase: WorkoutSession.Phase) {
@@ -174,10 +179,10 @@ private struct CountdownView: View {
                 removal: .scale(scale: 1.18).combined(with: .opacity)
             ))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.spring(duration: 0.38, bounce: 0.18), value: count)
+            .animation(.frameByFrame(.spring(duration: 0.38, bounce: 0.18)), value: count)
             .task(id: runID) {
                 for n in [3, 2, 1] {
-                    withAnimation(.spring(duration: 0.38, bounce: 0.18)) {
+                    withAnimation(.frameByFrame(.spring(duration: 0.38, bounce: 0.18))) {
                         count = n
                     }
                     if session.soundsEnabled {
