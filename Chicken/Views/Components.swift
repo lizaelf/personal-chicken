@@ -463,30 +463,28 @@ extension Animation {
     }
 }
 
-/// The rice-paper grain behind the chicken, redrawn 6 times a second in a short loop of poses
-/// (the "boil" of frame-by-frame animation). Holds still when Reduce Motion is on.
+/// The rice-paper grain behind the chicken: the paper itself holds still, and small flecks of grain appear and fade
+/// in different places, 6 frames a second, as in frame-by-frame animation. Holds still, with no flecks, when Reduce
+/// Motion is on.
 struct BoilingPaperTexture: View {
     var fps: Double = 6
     /// One tile of grain, in points. Half the texture's pixel size, so the grain reads fine on the card.
     private static let tile = CGSize(width: 236, height: 512)
+    /// How many frames a fleck stays: it appears, holds, then is gone.
+    private static let fleckLife = 3
+    /// New flecks per frame for every 10,000 square points of paper.
+    private static let flecksPer10k: Double = 0.9
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Each pose nudges the same grain by a point or two, so the paper trembles rather than flickers.
-    private static let poses: [(flipX: Bool, flipY: Bool, offset: CGSize)] = [
-        (false, false, .zero),
-        (false, false, CGSize(width: 1.5, height: -1)),
-        (false, false, CGSize(width: -1, height: 1.5)),
-        (false, false, CGSize(width: 1, height: 1)),
-    ]
-
     var body: some View {
-        Group {
-            if reduceMotion {
-                grain(pose: 0)
-            } else {
+        ZStack {
+            grain
+            if !reduceMotion {
                 TimelineView(.periodic(from: .distantPast, by: 1 / fps)) { context in
                     let frame = Int(context.date.timeIntervalSinceReferenceDate * fps)
-                    grain(pose: frame % Self.poses.count)
+                    Canvas { canvas, size in
+                        drawFlecks(in: &canvas, size: size, frame: frame)
+                    }
                 }
             }
         }
@@ -495,13 +493,35 @@ struct BoilingPaperTexture: View {
         .accessibilityHidden(true)
     }
 
-    /// Tiles the grain, mirroring every other tile so the edges always meet without a seam.
-    private func grain(pose index: Int) -> some View {
-        let pose = Self.poses[index]
+    /// Every fleck born in the last few frames. Each frame's flecks come from that frame's own seed, so a fleck keeps its
+    /// place while it lives and the next ones turn up somewhere else.
+    private func drawFlecks(in canvas: inout GraphicsContext, size: CGSize, frame: Int) {
+        let perFrame = max(1, Int(size.width * size.height / 10_000 * Self.flecksPer10k))
+        for age in 0..<Self.fleckLife {
+            var random = SeededRandom(seed: UInt64(truncatingIfNeeded: frame - age))
+            // Newest flecks are strongest; older ones fade before they go.
+            let fade = 1 - Double(age) / Double(Self.fleckLife)
+            for _ in 0..<perFrame {
+                let center = CGPoint(x: random.next() * size.width, y: random.next() * size.height)
+                let length = 1.5 + random.next() * 4
+                let width = 0.8 + random.next() * 1.2
+                let angle = random.next() * .pi
+                let opacity = (0.08 + random.next() * 0.14) * fade
+                var fleck = Path(roundedRect: CGRect(x: -length / 2, y: -width / 2, width: length, height: width),
+                                 cornerRadius: width / 2)
+                fleck = fleck.applying(CGAffineTransform(rotationAngle: angle))
+                    .applying(CGAffineTransform(translationX: center.x, y: center.y))
+                canvas.fill(fleck, with: .color(Theme.fgPrimary.opacity(opacity)))
+            }
+        }
+    }
+
+    /// The paper, tiled, mirroring every other tile so the edges always meet without a seam.
+    private var grain: some View {
         let tile = Self.tile
         return GeometryReader { geo in
-            let columns = Int((geo.size.width / tile.width).rounded(.up)) + 2
-            let rows = Int((geo.size.height / tile.height).rounded(.up)) + 2
+            let columns = Int((geo.size.width / tile.width).rounded(.up)) + 1
+            let rows = Int((geo.size.height / tile.height).rounded(.up)) + 1
             VStack(spacing: 0) {
                 ForEach(0..<rows, id: \.self) { row in
                     HStack(spacing: 0) {
@@ -509,17 +529,29 @@ struct BoilingPaperTexture: View {
                             Image("PaperTexture")
                                 .resizable()
                                 .frame(width: tile.width, height: tile.height)
-                                .scaleEffect(
-                                    x: (column % 2 == 0) == pose.flipX ? -1 : 1,
-                                    y: (row % 2 == 0) == pose.flipY ? -1 : 1
-                                )
+                                .scaleEffect(x: column % 2 == 0 ? 1 : -1, y: row % 2 == 0 ? 1 : -1)
                                 .blendMode(.multiply)
                         }
                     }
                 }
             }
-            .offset(x: -tile.width + pose.offset.width, y: -tile.height + pose.offset.height)
         }
+    }
+}
+
+/// A small repeatable random source (SplitMix64), so the same seed always scatters flecks the same way.
+private struct SeededRandom {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed &+ 0x9E3779B97F4A7C15 }
+
+    /// A number from 0 up to, not including, 1.
+    mutating func next() -> Double {
+        state = state &+ 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        z ^= z >> 31
+        return Double(z >> 11) / Double(1 << 53)
     }
 }
 
