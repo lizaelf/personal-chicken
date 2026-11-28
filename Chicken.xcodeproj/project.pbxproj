@@ -17,6 +17,7 @@
 		58B54CDCA385422C87148280 /* ProgressPips.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB8AE2095FC4445B40C7A65 /* ProgressPips.swift */; };
 		635AE1D3DDBB4CF8A0B54EE4 /* WorkoutSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 362631EE3AC44BE8969C6974 /* WorkoutSession.swift */; };
 		6D7F5875484C420390E2215D /* WorkearFont-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D172FFA461974BD68D2D64FE /* WorkearFont-Regular.ttf */; };
+		A1C0D15F0000000000000001 /* WixMadeforDisplay.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1C0D15F0000000000000002 /* WixMadeforDisplay.ttf */; };
 		935559522CBB46D3A65C7074 /* ChickenApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED6C91918BE148E58730BAD6 /* ChickenApp.swift */; };
 		A11FRAMEBUILD00000000001 /* Frames in Resources */ = {isa = PBXBuildFile; fileRef = A11FRAMEFOLDER00000000001 /* Frames */; };
 		A22CUEBUILD000000000001 /* WorkoutCue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22CUEFILE000000000001 /* WorkoutCue.swift */; };
@@ -80,6 +81,7 @@
 		B7E1HOMEFILE00000000001 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		C33PRIVFILE000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		D172FFA461974BD68D2D64FE /* WorkearFont-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "WorkearFont-Regular.ttf"; sourceTree = "<group>"; };
+		A1C0D15F0000000000000002 /* WixMadeforDisplay.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = WixMadeforDisplay.ttf; sourceTree = "<group>"; };
 		D44UITFILE0000000000001 /* ChickenUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChickenUITests.swift; sourceTree = "<group>"; };
 		D44UITPRODUCT0000000001 /* ChickenUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChickenUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D781FA0AF3C149089C77CA90 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
@@ -118,6 +120,7 @@
 			isa = PBXGroup;
 			children = (
 				D172FFA461974BD68D2D64FE /* WorkearFont-Regular.ttf */,
+				A1C0D15F0000000000000002 /* WixMadeforDisplay.ttf */,
 			);
 			path = Fonts;
 			sourceTree = "<group>";
@@ -331,6 +334,7 @@
 			files = (
 				4B2A81F2DC0B4EC7890A6CA5 /* Assets.xcassets in Resources */,
 				6D7F5875484C420390E2215D /* WorkearFont-Regular.ttf in Resources */,
+				A1C0D15F0000000000000001 /* WixMadeforDisplay.ttf in Resources */,
 				A11FRAMEBUILD00000000001 /* Frames in Resources */,
 				A22WAVBUILD000000000001 /* rep.wav in Resources */,
 				A22SETSBUILD00000000001 /* sets in Resources */,

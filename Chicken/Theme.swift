@@ -106,10 +106,11 @@ enum Theme {
         static let charm = Font.workear(size: Size.charm, relativeTo: .title)
         static let stat = Font.workear(size: Size.stat, relativeTo: .title)
         static let streak = Font.workear(size: Size.streak, relativeTo: .title)
-        static let title = Font.workear(size: Size.title, relativeTo: .title)
-        static let title2 = Font.workear(size: Size.title2, relativeTo: .title2)
-        static let title3 = Font.workear(size: Size.title3, relativeTo: .title3)
-        static let headline = Font.workear(size: Size.headline, relativeTo: .headline)
+        // Titles and buttons are set in a plain, classic face; Workear keeps its hand-drawn voice in the rest.
+        static let title = Font.heading(size: Size.title, relativeTo: .title)
+        static let title2 = Font.heading(size: Size.title2, relativeTo: .title2)
+        static let title3 = Font.heading(size: Size.title3, relativeTo: .title3)
+        static let headline = Font.heading(size: Size.headline, relativeTo: .headline)
         static let row = Font.workear(size: Size.row, relativeTo: .headline)
         static let body = Font.workear(size: Size.body, relativeTo: .body)
         static let callout = Font.workear(size: Size.callout, relativeTo: .body)
@@ -146,5 +147,10 @@ extension View {
 extension Font {
     static func workear(size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
         .custom("Workear Font", size: size, relativeTo: textStyle)
+    }
+
+    /// Wix Madefor Display (SIL Open Font License), semibold, for titles and buttons.
+    static func heading(size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
+        .custom("Wix Madefor Display", size: size, relativeTo: textStyle).weight(.semibold)
     }
 }

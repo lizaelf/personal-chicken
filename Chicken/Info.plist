@@ -7,6 +7,7 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>WorkearFont-Regular.ttf</string>
+		<string>WixMadeforDisplay.ttf</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>
