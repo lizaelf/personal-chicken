@@ -19,6 +19,7 @@ struct HomeView: View {
     @State private var showingNotifications = false
     @State private var unreadNoteIDs: Set<String> = []
     @AppStorage("weightUnit") private var weightUnit = "kg"
+    @AppStorage(ScrollHaptics.storageKey) private var scrollHapticsEnabled = true
     @State private var showingWeightSheet = false
     @AppStorage("trainingDays") private var trainingDaysRaw = ""
     @State private var notes: [AppNote] = []
@@ -62,6 +63,8 @@ struct HomeView: View {
                                     weightCard
                                 }
                             }
+                            // Keeps the weight card's rounded bottom clear of the tab bar, so the page reads as complete.
+                            .padding(.bottom, Theme.Space.lg)
                         case .workouts:
                             workoutsContent(cardWidth: cardWidth)
                         case .statistics:
@@ -113,6 +116,7 @@ struct HomeView: View {
         .sensoryFeedback(.selection, trigger: selectedDay)
         .sensoryFeedback(.selection, trigger: weightUnit)
         .sensoryFeedback(.selection, trigger: session.soundsEnabled)
+        .sensoryFeedback(.selection, trigger: scrollHapticsEnabled)
         .sensoryFeedback(.success, trigger: log.weights)
         .sensoryFeedback(.impact(weight: .light), trigger: showingSettings)
         .sensoryFeedback(.impact(weight: .light), trigger: showingNotifications)
@@ -1050,6 +1054,7 @@ struct HomeView: View {
 
                     SettingsGroup {
                         SettingsToggleRow(title: "Sounds", isOn: Bindable(session).soundsEnabled)
+                        SettingsToggleRow(title: "Scroll haptics", isOn: $scrollHapticsEnabled)
                     }
 
                     SettingsGroup {
@@ -1678,7 +1683,13 @@ private enum DayPageKind {
     case rest(title: String)
 }
 
+/// The user's choice, in Settings, to feel a tick while scrolling. On unless turned off.
+enum ScrollHaptics {
+    static let storageKey = "scrollHapticsEnabled"
+}
+
 private struct ScrollTickHaptic: ViewModifier {
+    @AppStorage(ScrollHaptics.storageKey) private var enabled = true
     var axis: Axis = .vertical
     /// Distance between ticks. `nil` on a horizontal scroller means one tick per page.
     var step: CGFloat? = nil
@@ -1709,7 +1720,7 @@ private struct ScrollTickHaptic: ViewModifier {
             } action: { _, bucket in
                 let previous = lastBucket
                 lastBucket = bucket
-                guard userScrolling, let previous, previous != bucket else { return }
+                guard enabled, userScrolling, let previous, previous != bucket else { return }
                 tick += 1
             }
     }
