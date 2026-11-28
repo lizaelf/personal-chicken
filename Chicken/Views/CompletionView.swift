@@ -18,7 +18,7 @@ struct CompletionView: View {
                 VStack {
                     Spacer()
                     Text("I’ll charm you\ninto coming back!")
-                        .font(.workear(size: Theme.Size.charm * scale, relativeTo: .title))
+                        .font(.heading(size: Theme.Size.charm * scale, relativeTo: .title))
                         .lineSpacing(6 * scale)
                         .foregroundStyle(Theme.charmInk)
                         .multilineTextAlignment(.center)

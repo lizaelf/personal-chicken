@@ -22,7 +22,7 @@ struct WorkoutView: View {
                     if session.moves.count > 1 {
                         VStack(spacing: 8 * scale) {
                             Text("\(session.currentIndex + 1)/\(session.moves.count)")
-                                .font(.workear(size: Theme.Size.callout * scale, relativeTo: .caption))
+                                .font(.text(size: Theme.Size.callout * scale, relativeTo: .caption))
                                 .foregroundStyle(Theme.ink)
                                 .frame(maxWidth: .infinity)
                                 .contentTransition(.numericText())
@@ -72,7 +72,7 @@ struct WorkoutView: View {
 
                 VStack(spacing: 7 * scale) {
                     Text("\(session.currentSet)")
-                        .font(.workear(size: Theme.Size.display * scale, relativeTo: .largeTitle))
+                        .font(.heading(size: Theme.Size.display * scale, relativeTo: .largeTitle))
                         .foregroundStyle(Theme.ink)
                         .minimumScaleFactor(0.4)
                         .lineLimit(1)
@@ -84,7 +84,7 @@ struct WorkoutView: View {
 
                     Text(session.currentMove.name)
                         .id("name-\(session.currentMove.id)")
-                        .font(.workear(size: Theme.Size.title3 * scale, relativeTo: .title3))
+                        .font(.heading(size: Theme.Size.title3 * scale, relativeTo: .title3))
                         .foregroundStyle(Theme.fgMuted)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)

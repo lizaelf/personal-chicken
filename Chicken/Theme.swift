@@ -105,19 +105,19 @@ enum Theme {
         static let display = Font.heading(size: Size.display, relativeTo: .largeTitle)
         static let pickerMark = Font.heading(size: Size.pickerMark, relativeTo: .largeTitle)
         static let picker = Font.heading(size: Size.picker, relativeTo: .largeTitle)
-        static let charm = Font.workear(size: Size.charm, relativeTo: .title)
+        static let charm = Font.text(size: Size.charm, relativeTo: .title)
         static let stat = Font.heading(size: Size.stat, relativeTo: .title)
         static let streak = Font.heading(size: Size.streak, relativeTo: .title)
-        // Titles and buttons are set in a plain, classic face; Workear keeps its hand-drawn voice in the rest.
+        // Titles, buttons and numbers are set in Gaegu; Nunito carries the rest.
         static let title = Font.heading(size: Size.title, relativeTo: .title)
         static let title2 = Font.heading(size: Size.title2, relativeTo: .title2)
         static let title3 = Font.heading(size: Size.title3, relativeTo: .title3)
         static let headline = Font.heading(size: Size.headline, relativeTo: .headline)
-        static let row = Font.workear(size: Size.row, relativeTo: .headline)
-        static let body = Font.workear(size: Size.body, relativeTo: .body)
-        static let callout = Font.workear(size: Size.callout, relativeTo: .body)
-        static let chip = Font.workear(size: Size.chip, relativeTo: .caption)
-        static let caption = Font.workear(size: Size.caption, relativeTo: .caption)
+        static let row = Font.text(size: Size.row, relativeTo: .headline)
+        static let body = Font.text(size: Size.body, relativeTo: .body)
+        static let callout = Font.text(size: Size.callout, relativeTo: .body)
+        static let chip = Font.text(size: Size.chip, relativeTo: .caption)
+        static let caption = Font.text(size: Size.caption, relativeTo: .caption)
         static let tab = Font.heading(size: Size.body, relativeTo: .body)
     }
 
@@ -148,39 +148,59 @@ extension View {
 }
 
 extension Font {
-    /// Workear for words. Its digits are handed to Wix Madefor Display, so every number in the app reads in the heading face.
-    static func workear(size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
-        Font(UIFont.workearWithHeadingDigits(size: size, textStyle: textStyle.uiTextStyle))
+    /// Nunito for words. Its digits are handed to Gaegu, so every number in the app reads in the heading face.
+    static func text(size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
+        Font(UIFont.textWithHeadingDigits(size: size, textStyle: textStyle.uiTextStyle))
     }
 
-    /// Wix Madefor Display (SIL Open Font License), semibold, for titles and buttons.
+    /// Gaegu (SIL Open Font License) for titles, buttons and numbers. The bundled copy is drawn 35% larger than the original
+    /// (units per em 741 instead of 1000), so its capitals stand as tall as Nunito's, also where it fills in digits, and its
+    /// letters sit closer together (every advance 56 units, 7.5% of an em, shorter) and its lines carry no extra gap.
     static func heading(size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
-        .custom("Wix Madefor Display", size: size, relativeTo: textStyle).weight(.semibold)
+        Font(UIFont.headingWithTightSpaces(size: size, textStyle: textStyle.uiTextStyle))
     }
 }
 
 extension UIFont {
-    static let headingFamily = "Wix Madefor Display"
+    static let headingName = "Gaegu-Regular"
+    static let textFamily = "Nunito"
     /// Digits and the signs that sit inside a number ("+7.3", "12,480", "1/2", "4:05").
     static let numberCharacters = "0123456789+\u{2212}.,:/%"
 
-    /// Wix Madefor Display at `size`, for numbers drawn by UIKit.
-    static func headingFont(size: CGFloat, weight: UIFont.Weight = .semibold) -> UIFont {
+    /// Gaegu at a style's `size`, for numbers drawn by UIKit.
+    static func headingFont(size: CGFloat) -> UIFont {
+        UIFont(name: headingName, size: size) ?? .systemFont(ofSize: size)
+    }
+
+    /// Gaegu at `size`, its word spaces taken from Nunito: Gaegu's own space is wide enough that
+    /// titles fall apart into separate words. Scales with Dynamic Type like the text style it stands for.
+    static func headingWithTightSpaces(size: CGFloat, textStyle: UIFont.TextStyle) -> UIFont {
+        let heading = headingFont(size: size)
+        let covered = (CTFontCopyCharacterSet(heading as CTFont) as CharacterSet)
+            .subtracting(CharacterSet(charactersIn: " "))
+        let descriptor = heading.fontDescriptor.addingAttributes([
+            .characterSet: covered,
+            .cascadeList: [textFont(size: heading.pointSize).fontDescriptor],
+        ])
+        return UIFontMetrics(forTextStyle: textStyle).scaledFont(for: UIFont(descriptor: descriptor, size: heading.pointSize))
+    }
+
+    /// Nunito Regular at `size`.
+    static func textFont(size: CGFloat) -> UIFont {
         let descriptor = UIFontDescriptor(fontAttributes: [
-            .family: headingFamily,
-            .traits: [UIFontDescriptor.TraitKey.weight: weight],
+            .family: textFamily,
+            .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.regular],
         ])
         return UIFont(descriptor: descriptor, size: size)
     }
 
-    /// Workear, limited to every character but the digits and number signs, which fall through to Wix Madefor Display.
-    /// Scales with Dynamic Type like the text style it stands for.
-    static func workearWithHeadingDigits(size: CGFloat, textStyle: UIFont.TextStyle) -> UIFont {
-        guard let workear = UIFont(name: "Workear Font", size: size) else { return .systemFont(ofSize: size) }
-        let covered = (CTFontCopyCharacterSet(workear as CTFont) as CharacterSet)
+    /// Nunito, limited to every character but the digits and number signs, which fall through to Gaegu. Scales with Dynamic Type like the text style it stands for.
+    static func textWithHeadingDigits(size: CGFloat, textStyle: UIFont.TextStyle) -> UIFont {
+        let text = textFont(size: size)
+        let covered = (CTFontCopyCharacterSet(text as CTFont) as CharacterSet)
             .subtracting(CharacterSet(charactersIn: Self.numberCharacters))
-        let digits = headingFont(size: size, weight: .medium).fontDescriptor
-        let descriptor = workear.fontDescriptor.addingAttributes([
+        let digits = headingFont(size: size).fontDescriptor
+        let descriptor = text.fontDescriptor.addingAttributes([
             .characterSet: covered,
             .cascadeList: [digits],
         ])

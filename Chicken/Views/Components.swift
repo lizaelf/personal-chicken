@@ -463,20 +463,20 @@ extension Animation {
     }
 }
 
-/// The rice-paper grain behind the chicken, redrawn 8 times a second in a short loop of poses
+/// The rice-paper grain behind the chicken, redrawn 6 times a second in a short loop of poses
 /// (the "boil" of frame-by-frame animation). Holds still when Reduce Motion is on.
 struct BoilingPaperTexture: View {
-    var fps: Double = 8
+    var fps: Double = 6
     /// One tile of grain, in points. Half the texture's pixel size, so the grain reads fine on the card.
     private static let tile = CGSize(width: 236, height: 512)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Each pose mirrors and nudges the grain, so every frame reads as freshly drawn paper.
+    /// Each pose nudges the same grain by a point or two, so the paper trembles rather than flickers.
     private static let poses: [(flipX: Bool, flipY: Bool, offset: CGSize)] = [
         (false, false, .zero),
-        (true, false, CGSize(width: 7, height: -9)),
-        (false, true, CGSize(width: -8, height: 5)),
-        (true, true, CGSize(width: 4, height: 8)),
+        (false, false, CGSize(width: 1.5, height: -1)),
+        (false, false, CGSize(width: -1, height: 1.5)),
+        (false, false, CGSize(width: 1, height: 1)),
     ]
 
     var body: some View {

@@ -8,6 +8,8 @@
 	<array>
 		<string>WorkearFont-Regular.ttf</string>
 		<string>WixMadeforDisplay.ttf</string>
+		<string>Gaegu-Regular.ttf</string>
+		<string>Nunito.ttf</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>

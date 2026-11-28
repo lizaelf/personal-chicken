@@ -192,10 +192,11 @@ struct HomeView: View {
                     .accessibilityAddTraits(.isButton)
                 }
             }
-            .padding(.leading, 16)
             .padding(.trailing, width)
             .coordinateSpace(name: "dayStrip")
         }
+        // The selected day settles at the page margin, not against the screen edge.
+        .contentMargins(.leading, Theme.Space.gutter, for: .scrollContent)
         .onAppear {
             proxy.scrollTo(selectedDay, anchor: .leading)
         }
@@ -657,6 +658,8 @@ struct HomeView: View {
                 Text(formattedWeight(kg))
                     .font(Theme.Text.title2)
                     .foregroundStyle(Theme.fgPrimary)
+                    .lineLimit(1)
+                    .fixedSize()
                     .contentTransition(.numericText())
                     .animation(.snappy, value: kg)
             }
@@ -678,6 +681,8 @@ struct HomeView: View {
                     Text("vs last week")
                         .font(Theme.Text.callout)
                         .foregroundStyle(Theme.fgSecondary)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
             }
 
@@ -1132,7 +1137,7 @@ struct HomeView: View {
                     .frame(width: 18, height: 18)
                     .accessibilityHidden(true)
                 Text("\(streakCount)")
-                    .font(Theme.Text.title3)
+                    .font(Theme.Text.headline)
                     .foregroundStyle(Theme.fgPrimary)
                     .monospacedDigit()
                     .contentTransition(.numericText())
