@@ -261,15 +261,15 @@ fun GrainFlecks(modifier: Modifier = Modifier, fps: Int = 6) {
 
 /** The workout card's fill: the warm radial wash, the sand dune, the rice paper and its flecks. */
 @Composable
-fun DuneCardBackground(showDune: Boolean = true) {
+fun DuneCardBackground(showDune: Boolean = true, referenceHeight: Float = 525f, duneY: Float = 271f, duneHeight: Float = 257f) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = maxWidth
         val h = maxHeight
         Image(painterResource(R.drawable.card_fill), null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
         if (showDune) {
-            // Placed as on iOS: 612 wide on a 395-wide card, starting 108 to the left, at 271 of 525 down.
+            // Placed as on iOS: 612 wide on a 395-wide card, starting 108 to the left, `duneY` of `referenceHeight` down.
             val duneW = w * (612f / 395f)
-            val duneH = h * (257f / 525f)
+            val duneH = h * (duneHeight / referenceHeight)
             Image(
                 painterResource(R.drawable.card_dune),
                 null,
@@ -280,7 +280,7 @@ fun DuneCardBackground(showDune: Boolean = true) {
                     .requiredSize(duneW, duneH)
                     .graphicsLayer {
                         translationX = (w * (-108f / 395f)).toPx()
-                        translationY = (h * (271f / 525f)).toPx()
+                        translationY = (h * (duneY / referenceHeight)).toPx()
                     },
             )
         }
@@ -291,7 +291,7 @@ fun DuneCardBackground(showDune: Boolean = true) {
 
 /** Plays a folder of frames from `assets/frames/<name>` in a loop, with an optional pause on the last frame. */
 @Composable
-fun ChickenFrames(name: String, fps: Float, loopPause: Float = 0f, modifier: Modifier = Modifier, alignment: Alignment = Alignment.Center) {
+fun ChickenFrames(name: String, fps: Float, loopPause: Float = 0f, modifier: Modifier = Modifier, alignment: Alignment = Alignment.Center, playing: Boolean = true, placeholder: Int? = null) {
     val context = LocalContext.current
     // The first frame shows as soon as it decodes; the rest of the loop follows.
     val frames by produceState<List<ImageBitmap>>(emptyList(), name) {
@@ -302,8 +302,9 @@ fun ChickenFrames(name: String, fps: Float, loopPause: Float = 0f, modifier: Mod
         value = listOf(first) + withContext(Dispatchers.IO) { files.drop(1).mapNotNull(::decode) }
     }
     var index by remember { mutableIntStateOf(0) }
-    LaunchedEffect(frames, fps, loopPause) {
-        if (frames.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(frames, fps, loopPause, playing) {
+        // Paused, the chicken holds the frame it is on.
+        if (frames.isEmpty() || !playing) return@LaunchedEffect
         val step = 1000f / fps
         val cycle = step * frames.size + loopPause * 1000f
         while (isActive) {
@@ -314,6 +315,9 @@ fun ChickenFrames(name: String, fps: Float, loopPause: Float = 0f, modifier: Mod
     }
     if (frames.isNotEmpty()) {
         Image(frames[index.coerceIn(0, frames.size - 1)], contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, alignment = alignment)
+    } else if (placeholder != null) {
+        // Until the loop has decoded, the still chicken stands in, so the screen is never empty.
+        Image(painterResource(placeholder), contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, alignment = alignment)
     } else {
         Spacer(modifier)
     }

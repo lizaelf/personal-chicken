@@ -25,6 +25,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // The voice clips are opened straight from the package, which needs them stored uncompressed.
+    androidResources {
+        noCompress += listOf("m4a", "mp3", "wav")
+    }
 }
 
 dependencies {

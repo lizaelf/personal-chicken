@@ -80,16 +80,21 @@ object ChickenSize {
     val caption = 12.sp
 }
 
+/**
+ * Characters the heading takes from Nunito: the word space, too wide in Gaegu, and curly quotes and the ellipsis, which
+ * Gaegu draws full-width for Korean text, leaving a gap in "I’ll".
+ */
+private const val FROM_NUNITO = " \u2018\u2019\u201C\u201D\u2026"
+
 /** Digits and the signs that sit inside a number ("+7.3", "12,480", "1/2", "4:05"). */
 private const val NUMBER_CHARACTERS = "0123456789+−.,:/%"
 
 /**
- * Text in the heading face: Gaegu, its word spaces taken from Nunito, because Gaegu's own space is wide enough that
- * titles fall apart into separate words.
+ * Text in the heading face: Gaegu, with the characters in [FROM_NUNITO] taken from Nunito.
  */
 fun headingText(text: String): AnnotatedString = buildAnnotatedString {
     text.forEach { char ->
-        if (char == ' ') withStyle(SpanStyle(fontFamily = ChickenFonts.nunito)) { append(char) }
+        if (char in FROM_NUNITO) withStyle(SpanStyle(fontFamily = ChickenFonts.nunito)) { append(char) }
         else withStyle(SpanStyle(fontFamily = ChickenFonts.gaegu)) { append(char) }
     }
 }

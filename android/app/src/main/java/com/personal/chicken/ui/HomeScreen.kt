@@ -66,17 +66,35 @@ import com.personal.chicken.R
 import com.personal.chicken.data.FitnessLog
 import com.personal.chicken.data.FitnessStats
 import com.personal.chicken.data.HomeDay
+import com.personal.chicken.data.AppPrefs
+import com.personal.chicken.workout.Move
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
 
+/** What the home pages share without passing it down every call: the settings and the ways out of home. */
+class HomeEnv(val prefs: AppPrefs, val openSettings: () -> Unit, val addWeight: () -> Unit)
+
+val LocalHomeEnv = staticCompositionLocalOf<HomeEnv> { error("HomeEnv not provided") }
+
 @Composable
-fun HomeScreen(log: FitnessLog, onStartWorkout: () -> Unit) {
+fun HomeScreen(log: FitnessLog, prefs: AppPrefs, onStartWorkout: (Move?) -> Unit, onOpenSettings: () -> Unit, onAddWeight: () -> Unit) {
+    CompositionLocalProvider(LocalHomeEnv provides remember(prefs) { HomeEnv(prefs, onOpenSettings, onAddWeight) }) {
+        HomePages(log, prefs, onStartWorkout)
+    }
+}
+
+@Composable
+private fun HomePages(log: FitnessLog, prefs: AppPrefs, onStartWorkout: (Move?) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Home) }
+    // Bumped by the streak button, so Statistics scrolls to the streak picture.
+    var jumpToStreak by remember { mutableStateOf(0) }
     val today = remember { LocalDate.now() }
     var selectedDay by rememberSaveable { mutableStateOf(today.toString()) }
-    val trainingDays = remember { FitnessStats.everyOtherTrainingDays(FitnessStats.weekdayId(today)) }
+    val trainingDays = prefs.trainingDays
     val streak = FitnessStats.streak(trainingDays, log)
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val tabBarHeight = ChickenSpace.tabTop + ChickenSpace.tabHeight + 2.dp + navBar
@@ -95,11 +113,11 @@ fun HomeScreen(log: FitnessLog, onStartWorkout: () -> Unit) {
                         streak = streak,
                         selectedDay = LocalDate.parse(selectedDay),
                         onSelectDay = { selectedDay = it.toString() },
-                        onStreak = { tab = HomeTab.Statistics },
-                        onStartWorkout = onStartWorkout,
+                        onStreak = { tab = HomeTab.Statistics; jumpToStreak++ },
+                        onStartWorkout = { onStartWorkout(null) },
                     )
-                    HomeTab.Workouts -> ComingSoon("Extra workouts", streak) { tab = HomeTab.Statistics }
-                    HomeTab.Statistics -> ComingSoon("Statistics", streak) {}
+                    HomeTab.Workouts -> WorkoutsTab(streak, onStreak = { tab = HomeTab.Statistics; jumpToStreak++ }, onOpenWorkout = { onStartWorkout(it) })
+                    HomeTab.Statistics -> StatisticsTab(log, prefs, streak, jumpToStreak, onStreak = { jumpToStreak++ })
                 }
             }
         }
@@ -122,7 +140,7 @@ private val MAX_LANDSCAPE_WIDTH = 960.dp
 private val SHORT_SCREEN = 600.dp
 
 @Composable
-private fun PageHeader(title: String, streak: Int, onStreak: () -> Unit) {
+internal fun PageHeader(title: String, streak: Int, onStreak: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = ChickenSpace.gutter),
         verticalAlignment = Alignment.CenterVertically,
@@ -131,7 +149,7 @@ private fun PageHeader(title: String, streak: Int, onStreak: () -> Unit) {
         HeadingLabel(title, ChickenSize.title2)
         Spacer(Modifier.weight(1f))
         StreakButton(streak, onStreak)
-        ChickenAvatarButton {}
+        ChickenAvatarButton(LocalHomeEnv.current.openSettings)
     }
 }
 
@@ -150,14 +168,6 @@ private fun StreakButton(count: Int, onClick: () -> Unit) {
     ) {
         Image(painterResource(R.drawable.icon_fire), contentDescription = null, modifier = Modifier.size(18.dp))
         HeadingLabel("$count", ChickenSize.headline)
-    }
-}
-
-@Composable
-private fun ComingSoon(title: String, streak: Int, onStreak: () -> Unit) {
-    PageHeader(title, streak, onStreak)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        BodyLabel("Coming to Android soon", ChickenSize.body, ChickenColors.fgSecondary)
     }
 }
 
@@ -183,7 +193,7 @@ private fun HomeTabContent(
                     Spacer(Modifier.height(16.dp))
                     DayStrip(days, selected, trainingDays, onSelectDay)
                     Spacer(Modifier.weight(1f).height(16.dp))
-                    WeightCard(log, Modifier.padding(start = ChickenSpace.gutter))
+                    WeightCard(log, selected, Modifier.padding(start = ChickenSpace.gutter))
                 }
                 DayCard(
                     day = selected,
@@ -217,7 +227,7 @@ private fun HomeTabContent(
                 modifier = cardSize.padding(horizontal = ChickenSpace.gutter),
             )
             Spacer(Modifier.height(ChickenSpace.cardGap))
-            WeightCard(log, Modifier.padding(horizontal = ChickenSpace.gutter))
+            WeightCard(log, selected, Modifier.padding(horizontal = ChickenSpace.gutter))
         }
     }
 }
@@ -395,7 +405,10 @@ private fun WorkoutCardContent(day: HomeDay, onStartWorkout: () -> Unit) {
 }
 
 @Composable
-private fun WeightCard(log: FitnessLog, modifier: Modifier) {
+private fun WeightCard(log: FitnessLog, day: HomeDay, modifier: Modifier) {
+    val env = LocalHomeEnv.current
+    val prefs = env.prefs
+    val unit = prefs.weightUnit
     val shape = RoundedCornerShape(ChickenRadius.xl)
     val current = log.latestWeight?.kg ?: com.personal.chicken.data.FitnessStats.BASELINE_WEIGHT_KG
     val change = log.weeklyWeightChange ?: (current - com.personal.chicken.data.FitnessStats.BASELINE_LAST_WEEK_KG)
@@ -413,14 +426,22 @@ private fun WeightCard(log: FitnessLog, modifier: Modifier) {
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        val pastKg = if (day.isPast) log.weights.lastOrNull { it.day == day.date }?.kg else null
+        if (!day.isToday && pastKg == null) {
+            // A day with no weigh-in: nothing logged in the past, or a day still to come.
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                BodyLabel("My weight", ChickenSize.callout, ChickenColors.fgSecondary)
+                BodyLabel(if (day.isPast) "No weigh-in that day." else "We’ll see… in the future.", ChickenSize.title2, ChickenColors.fgSecondary, maxLines = 2)
+            }
+        } else
         Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BodyLabel("My weight", ChickenSize.callout, ChickenColors.fgSecondary)
-                HeadingLabel(String.format(Locale.US, "%.1f kg", current), ChickenSize.title2)
+                HeadingLabel(String.format(Locale.US, "%.1f %s", prefs.display(pastKg ?: current), unit), ChickenSize.title2)
             }
-            Column {
+            if (day.isToday) Column {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    BodyLabel(String.format(Locale.US, "%+.1f kg", change), ChickenSize.callout, changeColor)
+                    BodyLabel(String.format(Locale.US, "%+.1f %s", prefs.display(change), unit), ChickenSize.callout, changeColor)
                     Image(
                         painterResource(R.drawable.icon_delta_down),
                         contentDescription = null,
@@ -430,11 +451,11 @@ private fun WeightCard(log: FitnessLog, modifier: Modifier) {
                 }
                 BodyLabel("vs last week", ChickenSize.callout, ChickenColors.fgSecondary)
             }
-            if (roomForSparkline) Sparkline(values, changeColor, Modifier.weight(1f).height(44.dp))
+            if (roomForSparkline && day.isToday) Sparkline(values, changeColor, Modifier.weight(1f).height(44.dp))
         }
         val plusShape = RoundedCornerShape(ChickenRadius.lg)
-        Box(
-            Modifier.size(56.dp).chickenShadow(plusShape).background(Color.White, plusShape).plainClickable {},
+        if (day.isToday) Box(
+            Modifier.size(56.dp).chickenShadow(plusShape).background(Color.White, plusShape).plainClickable(onClick = env.addWeight),
             contentAlignment = Alignment.Center,
         ) {
             Image(painterResource(R.drawable.icon_plus), contentDescription = "Log weight", modifier = Modifier.size(18.dp))

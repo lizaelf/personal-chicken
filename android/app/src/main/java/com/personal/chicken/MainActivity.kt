@@ -5,9 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.remember
-import com.personal.chicken.data.FitnessLog
-import com.personal.chicken.ui.HomeScreen
+import com.personal.chicken.ui.AppRoot
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,9 +15,6 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
-        setContent {
-            val log = remember { FitnessLog(applicationContext) }
-            HomeScreen(log = log, onStartWorkout = { log.recordWorkout() })
-        }
+        setContent { AppRoot() }
     }
 }
