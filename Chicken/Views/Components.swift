@@ -506,7 +506,7 @@ struct BoilingPaperTexture: View {
                 let length = 1.5 + random.next() * 4
                 let width = 0.8 + random.next() * 1.2
                 let angle = random.next() * .pi
-                let opacity = (0.08 + random.next() * 0.14) * fade
+                let opacity = (0.12 + random.next() * 0.10) * fade
                 var fleck = Path(roundedRect: CGRect(x: -length / 2, y: -width / 2, width: length, height: width),
                                  cornerRadius: width / 2)
                 fleck = fleck.applying(CGAffineTransform(rotationAngle: angle))
