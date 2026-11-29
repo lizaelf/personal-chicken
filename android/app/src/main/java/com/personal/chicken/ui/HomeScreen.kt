@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -82,7 +84,9 @@ fun HomeScreen(log: FitnessLog, onStartWorkout: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         PaperBackground()
         // On tablets and in landscape the phone layout keeps its width, centred, instead of stretching edge to edge.
-        Column(Modifier.fillMaxHeight().widthIn(max = MAX_CONTENT_WIDTH).fillMaxWidth().padding(bottom = tabBarHeight)) {
+        val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val contentWidth = if (landscape) MAX_LANDSCAPE_WIDTH else MAX_CONTENT_WIDTH
+        Column(Modifier.fillMaxHeight().widthIn(max = contentWidth).fillMaxWidth().padding(bottom = tabBarHeight)) {
             Column(Modifier.weight(1f).statusBarsPadding().padding(top = 4.dp)) {
                 when (tab) {
                     HomeTab.Home -> HomeTabContent(
@@ -110,6 +114,9 @@ fun HomeScreen(log: FitnessLog, onStartWorkout: () -> Unit) {
 
 /** The widest the home layout grows, so cards and the chicken keep phone proportions on tablets. */
 private val MAX_CONTENT_WIDTH = 480.dp
+
+/** In landscape the page sets its two columns side by side, up to this width. */
+private val MAX_LANDSCAPE_WIDTH = 960.dp
 
 /** Below this height the day card would squeeze the chicken, so the page scrolls instead. */
 private val SHORT_SCREEN = 600.dp
@@ -168,6 +175,26 @@ private fun HomeTabContent(
     val selected = days.firstOrNull { it.date == selectedDay } ?: days.first { it.isToday }
     val swipe: (Int) -> Unit = { step -> days.getOrNull(days.indexOf(selected) + step)?.let { onSelectDay(it.date) } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight && maxWidth >= 560.dp) {
+            // Landscape: the day's details on the left, the workout card filling the height on the right.
+            Row(Modifier.fillMaxSize().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(ChickenSpace.cardGap)) {
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    PageHeader(homeTitle(selected), streak, onStreak)
+                    Spacer(Modifier.height(16.dp))
+                    DayStrip(days, selected, trainingDays, onSelectDay)
+                    Spacer(Modifier.weight(1f).height(16.dp))
+                    WeightCard(log, Modifier.padding(start = ChickenSpace.gutter))
+                }
+                DayCard(
+                    day = selected,
+                    trainingDays = trainingDays,
+                    onStartWorkout = onStartWorkout,
+                    onSwipe = swipe,
+                    modifier = Modifier.weight(1f).fillMaxHeight().padding(end = ChickenSpace.gutter, top = 4.dp),
+                )
+            }
+            return@BoxWithConstraints
+        }
         val short = maxHeight < SHORT_SCREEN
         // A short screen scrolls, and the card keeps a height where the chicken still reads; otherwise the card
         // takes whatever height is left, as on iOS.
@@ -323,25 +350,46 @@ private fun DayCard(day: HomeDay, trainingDays: Set<String>, onStartWorkout: () 
 @Composable
 private fun WorkoutCardContent(day: HomeDay, onStartWorkout: () -> Unit) {
     val wing = !day.isToday && day.label == "Fr"
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(top = 24.dp, start = 24.dp, end = 24.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            HeadingLabel(if (wing) "Wing press" else "Abs & Glutes", ChickenSize.title)
-            // On a narrow card the chips wrap onto a second line rather than run off the edge.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ChickenChip(if (wing) "18 min" else "20 min", R.drawable.icon_time)
-                ChickenChip("Dumbbells", R.drawable.icon_dumbbells)
-                if (!wing) ChickenChip("Mat", R.drawable.icon_yoga_mat)
+    val title = if (wing) "Wing press" else "Abs & Glutes"
+    val chips: @Composable () -> Unit = {
+        // On a narrow card the chips wrap onto a second line rather than run off the edge.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChickenChip(if (wing) "18 min" else "20 min", R.drawable.icon_time)
+            ChickenChip("Dumbbells", R.drawable.icon_dumbbells)
+            if (!wing) ChickenChip("Mat", R.drawable.icon_yoga_mat)
+        }
+    }
+    val button: @Composable () -> Unit = {
+        ChickenPrimaryButton(
+            title = if (day.isToday) "Start" else "Open workout",
+            icon = if (day.isToday) R.drawable.icon_start_arrow else null,
+            onClick = onStartWorkout,
+        )
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight * 1.2f) {
+            // A wide, low card (a phone in landscape): the chicken stands beside the words and the button, so it keeps
+            // its height instead of shrinking between them.
+            Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    HeadingLabel(title, ChickenSize.title)
+                    chips()
+                    Spacer(Modifier.weight(1f))
+                    button()
+                }
+                ChickenFrames(name = "SequenceAbs", fps = 10f, loopPause = 0.5f, modifier = Modifier.weight(0.8f).fillMaxHeight())
             }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)) {
-            ChickenFrames(name = "SequenceAbs", fps = 10f, loopPause = 0.5f, modifier = Modifier.fillMaxSize().offset((-40).dp, 20.dp))
-        }
-        Box(Modifier.padding(24.dp)) {
-            ChickenPrimaryButton(
-                title = if (day.isToday) "Start" else "Open workout",
-                icon = if (day.isToday) R.drawable.icon_start_arrow else null,
-                onClick = onStartWorkout,
-            )
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Column(Modifier.padding(top = 24.dp, start = 24.dp, end = 24.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    HeadingLabel(title, ChickenSize.title)
+                    chips()
+                }
+                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)) {
+                    ChickenFrames(name = "SequenceAbs", fps = 10f, loopPause = 0.5f, modifier = Modifier.fillMaxSize().offset((-40).dp, 20.dp))
+                }
+                Box(Modifier.padding(24.dp)) { button() }
+            }
         }
     }
 }
