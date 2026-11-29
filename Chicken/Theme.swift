@@ -172,12 +172,12 @@ extension UIFont {
         UIFont(name: headingName, size: size) ?? .systemFont(ofSize: size)
     }
 
-    /// Gaegu at `size`, its word spaces taken from Nunito: Gaegu's own space is wide enough that
-    /// titles fall apart into separate words. Scales with Dynamic Type like the text style it stands for.
+    /// Gaegu at `size`, with word spaces, curly quotes and the ellipsis taken from Nunito: Gaegu's space is wide enough
+    /// that titles fall apart into separate words, and it draws curly quotes full-width for Korean, leaving a gap in "I’ll". Scales with Dynamic Type like the text style it stands for.
     static func headingWithTightSpaces(size: CGFloat, textStyle: UIFont.TextStyle) -> UIFont {
         let heading = headingFont(size: size)
         let covered = (CTFontCopyCharacterSet(heading as CTFont) as CharacterSet)
-            .subtracting(CharacterSet(charactersIn: " "))
+            .subtracting(CharacterSet(charactersIn: " \u{2018}\u{2019}\u{201C}\u{201D}\u{2026}"))
         let descriptor = heading.fontDescriptor.addingAttributes([
             .characterSet: covered,
             .cascadeList: [textFont(size: heading.pointSize).fontDescriptor],
