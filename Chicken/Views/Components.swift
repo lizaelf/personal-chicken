@@ -18,7 +18,9 @@ struct ChickenPrimaryButton: View {
                     .foregroundStyle(titleColor)
                 if let icon {
                     Image(icon)
-                        .frame(width: 20, height: 20)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: Theme.Size.iconMd, height: Theme.Size.iconMd)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -200,20 +202,21 @@ struct ChickenChip: View {
     var icon: String? = nil
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             if let icon {
                 Image(icon)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: icon == "IconTime" ? 24 : 20, height: icon == "IconTime" ? 24 : 20)
+                    // The clock is drawn on an artboard with its own margin, so it sits a little larger than the others.
+                    .frame(width: icon == "IconTime" ? 18 : 15, height: icon == "IconTime" ? 18 : 15)
             }
             Text(title)
-                .font(Theme.Text.body)
+                .font(Theme.Text.callout)
                 .foregroundStyle(Theme.fgPrimary)
         }
-        .padding(.leading, 8)
-        .padding(.trailing, 12)
-        .frame(height: 36)
+        .padding(.leading, 7)
+        .padding(.trailing, 10)
+        .frame(height: 28)
         .overlay {
             RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
                 .stroke(Theme.strokeMuted, lineWidth: 1)
@@ -227,6 +230,8 @@ struct ChickenChoiceChip: View {
     var selectedFill: Color = Theme.chipFill
     var selectedForeground: Color = Theme.fgInverse
     var expands = false
+    var height: CGFloat = 36
+    var spokenTitle: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -236,19 +241,26 @@ struct ChickenChoiceChip: View {
                 .foregroundStyle(selected ? selectedForeground : Theme.fgSecondary)
                 .padding(.horizontal, expands ? 0 : Theme.Space.gutter)
                 .frame(maxWidth: expands ? .infinity : nil)
-                .frame(height: 36)
+                .frame(height: height)
                 .background(
                     selected ? selectedFill : Theme.bgSoft,
                     in: Capsule()
                 )
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(spokenTitle ?? title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
 struct ChickenDayChip: View {
+    /// One height for every choice chip a finger picks (days, units): the 44 pt touch minimum.
+    static let height: CGFloat = 44
+
     let title: String
     var selected = false
+    var height: CGFloat = ChickenDayChip.height
+    var spokenTitle: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -258,6 +270,8 @@ struct ChickenDayChip: View {
             selectedFill: Theme.coral,
             selectedForeground: Theme.surface,
             expands: true,
+            height: height,
+            spokenTitle: spokenTitle,
             action: action
         )
     }
@@ -268,12 +282,19 @@ struct ChickenDayChipRow<Item: Hashable>: View {
     let items: [Item]
     let title: (Item) -> String
     let isSelected: (Item) -> Bool
+    var chipHeight: CGFloat = ChickenDayChip.height
+    var spokenTitle: ((Item) -> String)? = nil
     let action: (Item) -> Void
 
     var body: some View {
         HStack(spacing: 8) {
             ForEach(items, id: \.self) { item in
-                ChickenDayChip(title: title(item), selected: isSelected(item)) {
+                ChickenDayChip(
+                    title: title(item),
+                    selected: isSelected(item),
+                    height: chipHeight,
+                    spokenTitle: spokenTitle?(item)
+                ) {
                     action(item)
                 }
             }
@@ -293,7 +314,9 @@ struct ChickenPlusButton: View {
     var body: some View {
         Button(action: action) {
             Image("IconPlus")
-                .frame(width: 19, height: 19)
+                .resizable()
+                .scaledToFit()
+                .frame(width: Theme.Size.iconMd, height: Theme.Size.iconMd)
                 .frame(width: 51, height: 51)
                 .background(
                     RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
@@ -341,7 +364,7 @@ struct SettingsGroup<Content: View>: View {
             VStack(spacing: 0) {
                 content
             }
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous))
+            .background { RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous).fill(Theme.surface).chickenShadow() }
         }
     }
 }
@@ -613,26 +636,18 @@ enum HomeTab: String, CaseIterable, Identifiable {
     }
 }
 
-struct WeightLogSheet: View {
-    let unit: String
-    let onLog: (Double) -> Void
+/// The one bottom sheet in the app: drag handle, title, content, the standard corner radius, and drag down (on the
+/// handle and title) to close.
+struct ChickenSheet<Content: View>: View {
+    let title: String
     let onClose: () -> Void
-    @State private var whole: Int
-    @State private var tenth: Int
-    @State private var choice: WeightWheelReadout
+    let content: Content
     @State private var dragY: CGFloat = 0
 
-    init(initialKg: Double, unit: String, onLog: @escaping (Double) -> Void, onClose: @escaping () -> Void) {
-        self.unit = unit
-        self.onLog = onLog
+    init(title: String, onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.title = title
         self.onClose = onClose
-        let display = unit == "lb" ? initialKg * 2.2046226218 : initialKg
-        let rounded = (display * 10).rounded() / 10
-        let whole = min(200, max(30, Int(rounded.rounded(.down))))
-        let tenth = Int((rounded * 10).rounded()) % 10
-        _whole = State(initialValue: whole)
-        _tenth = State(initialValue: tenth)
-        _choice = State(initialValue: WeightWheelReadout(whole: whole, tenth: tenth))
+        self.content = content()
     }
 
     var body: some View {
@@ -641,13 +656,15 @@ struct WeightLogSheet: View {
                 Capsule()
                     .fill(Theme.fgSecondary.opacity(0.35))
                     .frame(width: 36, height: 5)
-                    .padding(.top, 8)
+                    .padding(.top, Theme.Space.sm)
+                    .accessibilityHidden(true)
 
-                Text("Your current weight")
+                Text(title)
                     .font(Theme.Text.title2)
                     .foregroundStyle(Theme.fgPrimary)
-                    .padding(.top, 15)
-                    .padding(.bottom, 20)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, Theme.Space.lg)
+                    .padding(.bottom, Theme.Space.xl)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -663,47 +680,84 @@ struct WeightLogSheet: View {
                     }
             )
 
-            HStack(spacing: 2) {
-                WeightDrum(values: Array(30...200), selection: $whole, choice: choice, part: .whole)
-                    .frame(width: 96, height: 220)
-
-                Text(".")
-                    .font(Theme.Text.pickerMark)
-                    .foregroundStyle(Theme.fgPrimary)
-
-                WeightDrum(values: Array(0...9), selection: $tenth, choice: choice, part: .tenth)
-                    .frame(width: 56, height: 220)
-
-                Text(unit)
-                    .font(Theme.Text.title2)
-                    .foregroundStyle(Theme.fgPrimary)
-                    .padding(.leading, 4)
-            }
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            ChickenPrimaryButton(
-                title: "Log weight",
-                height: 72,
-                font: Theme.Text.title3,
-                titleColor: Theme.buttonCream
-            ) {
-                let display = Double(choice.whole) + Double(choice.tenth) / 10
-                let kg = unit == "lb" ? display / 2.2046226218 : display
-                onLog(kg)
-                onClose()
-            }
-            .padding(.bottom, 12)
+            content
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Theme.Space.xl)
+        .padding(.bottom, Theme.Space.md)
         .frame(maxWidth: .infinity)
-        .frame(height: 424)
         .background(alignment: .top) {
-            UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+            UnevenRoundedRectangle(topLeadingRadius: Theme.Radius.xl, topTrailingRadius: Theme.Radius.xl, style: .continuous)
                 .fill(Theme.surface)
                 .ignoresSafeArea(edges: .bottom)
         }
         .offset(y: dragY)
+    }
+}
+
+struct WeightLogSheet: View {
+    let unit: String
+    var title = "Your current weight"
+    var actionTitle = "Log weight"
+    let onLog: (Double) -> Void
+    let onClose: () -> Void
+    @State private var whole: Int
+    @State private var tenth: Int
+
+    init(
+        initialKg: Double,
+        unit: String,
+        title: String = "Your current weight",
+        actionTitle: String = "Log weight",
+        onLog: @escaping (Double) -> Void,
+        onClose: @escaping () -> Void
+    ) {
+        self.unit = unit
+        self.title = title
+        self.actionTitle = actionTitle
+        self.onLog = onLog
+        self.onClose = onClose
+        let (whole, tenth) = WeightWheels.parts(kg: initialKg, unit: unit)
+        _whole = State(initialValue: whole)
+        _tenth = State(initialValue: tenth)
+    }
+
+    var body: some View {
+        ChickenSheet(title: title, onClose: onClose) {
+            WeightWheels(unit: unit, whole: $whole, tenth: $tenth)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity)
+
+            ChickenPrimaryButton(title: actionTitle) {
+                onLog(WeightWheels.kg(whole: whole, tenth: tenth, unit: unit))
+                onClose()
+            }
+        }
+    }
+}
+
+/// kg or lb, as two chips. The same control wherever the unit is chosen.
+struct WeightUnitPicker: View {
+    let unit: String
+    let onSelect: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.sm) {
+            ForEach(["kg", "lb"], id: \.self) { option in
+                ChickenChoiceChip(
+                    title: option,
+                    selected: unit == option,
+                    selectedFill: Theme.coral,
+                    selectedForeground: Theme.surface,
+                    expands: true,
+                    height: ChickenDayChip.height,
+                    spokenTitle: option == "kg" ? "Kilograms" : "Pounds"
+                ) {
+                    onSelect(option)
+                }
+                .frame(width: 72)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: unit)
     }
 }
 
@@ -712,20 +766,29 @@ struct WeightWheels: View {
     let unit: String
     @Binding var whole: Int
     @Binding var tenth: Int
+    /// When set, the unit is a third drum (kg / lb) instead of a label, and this is told which one settled.
+    var onUnitChange: ((String) -> Void)? = nil
     @State private var choice: WeightWheelReadout
 
-    init(unit: String, whole: Binding<Int>, tenth: Binding<Int>) {
+    init(unit: String, whole: Binding<Int>, tenth: Binding<Int>, onUnitChange: ((String) -> Void)? = nil) {
         self.unit = unit
+        self.onUnitChange = onUnitChange
         _whole = whole
         _tenth = tenth
         _choice = State(initialValue: WeightWheelReadout(whole: whole.wrappedValue, tenth: tenth.wrappedValue))
+    }
+
+    /// Whole numbers the drum offers: about 30–200 kg, in either unit.
+    static func range(unit: String) -> ClosedRange<Int> {
+        unit == "lb" ? 66...441 : 30...200
     }
 
     /// Splits kilograms into the drums' whole and tenth, in the shown unit.
     static func parts(kg: Double, unit: String) -> (whole: Int, tenth: Int) {
         let display = unit == "lb" ? kg * 2.2046226218 : kg
         let rounded = (display * 10).rounded() / 10
-        let whole = min(200, max(30, Int(rounded.rounded(.down))))
+        let range = range(unit: unit)
+        let whole = min(range.upperBound, max(range.lowerBound, Int(rounded.rounded(.down))))
         return (whole, Int((rounded * 10).rounded()) % 10)
     }
 
@@ -737,19 +800,58 @@ struct WeightWheels: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            WeightDrum(values: Array(30...200), selection: $whole, choice: choice, part: .whole)
+            // Balances the unit on the right so the number itself sits on the centre line.
+            Color.clear.frame(width: unitWidth, height: 1)
+            WeightDrum(values: Array(Self.range(unit: unit)), selection: $whole, choice: choice, part: .whole)
                 .frame(width: 96, height: 220)
+                .id(unit)
             Text(".")
                 .font(Theme.Text.pickerMark)
                 .foregroundStyle(Theme.fgPrimary)
             WeightDrum(values: Array(0...9), selection: $tenth, choice: choice, part: .tenth)
                 .frame(width: 56, height: 220)
-            Text(unit)
-                .font(Theme.Text.title2)
-                .foregroundStyle(Theme.fgPrimary)
+            if let onUnitChange {
+                WeightDrum(
+                    values: [0, 1],
+                    titles: ["kg", "lb"],
+                    fontSize: 26,
+                    selection: Binding(
+                        get: { unit == "lb" ? 1 : 0 },
+                        set: { onUnitChange($0 == 1 ? "lb" : "kg") }
+                    ),
+                    choice: choice,
+                    part: .unit
+                )
+                .frame(width: unitWidth, height: 220)
                 .padding(.leading, 4)
+            } else {
+                Text(unit)
+                    .font(Theme.Text.title2)
+                    .foregroundStyle(Theme.fgPrimary)
+                    .frame(width: unitWidth, alignment: .leading)
+                    .padding(.leading, 4)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Weight")
+        .accessibilityValue("\(whole).\(tenth) \(unit == "lb" ? "pounds" : "kilograms")")
+        .accessibilityActions {
+            if let onUnitChange {
+                Button(unit == "lb" ? "Use kilograms" : "Use pounds") {
+                    onUnitChange(unit == "lb" ? "kg" : "lb")
+                }
+            }
+        }
+        .accessibilityAdjustableAction { direction in
+            let range = Self.range(unit: unit)
+            let total = whole * 10 + tenth + (direction == .increment ? 1 : -1)
+            let clamped = min(range.upperBound * 10 + 9, max(range.lowerBound * 10, total))
+            whole = clamped / 10
+            tenth = clamped % 10
         }
     }
+
+    private var unitWidth: CGFloat { onUnitChange == nil ? 32 : 52 }
 }
 
 private final class WeightWheelReadout {
@@ -763,19 +865,23 @@ private final class WeightWheelReadout {
 }
 
 private struct WeightDrum: UIViewRepresentable {
-    enum Part { case whole, tenth }
+    enum Part { case whole, tenth, unit }
 
     let values: [Int]
+    var titles: [String]? = nil
+    var fontSize: CGFloat = 34
     @Binding var selection: Int
     let choice: WeightWheelReadout
     let part: Part
 
     func makeUIView(context: Context) -> DrumColumn {
-        let column = DrumColumn(values: values)
+        let column = DrumColumn(values: values, titles: titles, fontSize: fontSize)
+        column.reportsWhileScrolling = part != .unit
         column.onValue = { value in
             switch part {
             case .whole: choice.whole = value
             case .tenth: choice.tenth = value
+            case .unit: break
             }
             if selection != value { selection = value }
         }
@@ -788,9 +894,11 @@ private struct WeightDrum: UIViewRepresentable {
             switch part {
             case .whole: choice.whole = value
             case .tenth: choice.tenth = value
+            case .unit: break
             }
             if selection != value { selection = value }
         }
+        column.show(selection)
     }
 }
 
@@ -805,7 +913,10 @@ private final class DrumColumn: UIScrollView, UIScrollViewDelegate {
     private let stepFeedback = UIImpactFeedbackGenerator(style: .medium)
     var onValue: ((Int) -> Void)?
 
-    init(values: [Int]) {
+    /// When false the value is reported only once the drum comes to rest (for choices that convert other values).
+    var reportsWhileScrolling = true
+
+    init(values: [Int], titles: [String]? = nil, fontSize: CGFloat = 34) {
         self.values = values
         super.init(frame: .zero)
         showsVerticalScrollIndicator = false
@@ -813,10 +924,10 @@ private final class DrumColumn: UIScrollView, UIScrollViewDelegate {
         decelerationRate = .fast
         clipsToBounds = true
         delegate = self
-        let font = UIFont.headingFont(size: 34)
-        labels = values.map { value in
+        let font = UIFont.headingFont(size: fontSize)
+        labels = values.enumerated().map { index, value in
             let label = UILabel()
-            label.text = "\(value)"
+            label.text = titles?[index] ?? "\(value)"
             label.textAlignment = .center
             label.font = font
             label.textColor = Self.secondary
@@ -832,6 +943,14 @@ private final class DrumColumn: UIScrollView, UIScrollViewDelegate {
         pendingIndex = min(max(index, 0), max(values.count - 1, 0))
         placed = false
         setNeedsLayout()
+    }
+
+    /// Brings a value set from outside (VoiceOver adjusting) under the centre line; a no-op while it is there.
+    func show(_ value: Int) {
+        guard placed, !isDragging, !isDecelerating,
+              let index = values.firstIndex(of: value),
+              index != self.index(at: contentOffset.y) else { return }
+        setContentOffset(offset(for: index), animated: false)
     }
 
     override func layoutSubviews() {
@@ -869,6 +988,23 @@ private final class DrumColumn: UIScrollView, UIScrollViewDelegate {
             }
             lastIndex = index
         }
+        if reportsWhileScrolling { onValue?(value) }
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        reportAtRest()
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { reportAtRest() }
+    }
+
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        reportAtRest()
+    }
+
+    private func reportAtRest() {
+        guard !reportsWhileScrolling, let value = centeredValue() else { return }
         onValue?(value)
     }
 
@@ -914,5 +1050,5 @@ private final class DrumColumn: UIScrollView, UIScrollViewDelegate {
     }
 
     private static let primary = UIColor(Theme.fgPrimary)
-    private static let secondary = UIColor(Theme.fgSecondary.opacity(0.55))
+    private static let secondary = UIColor(Theme.fgSecondary.opacity(0.3))
 }

@@ -16,8 +16,13 @@ struct WorkoutControls: View {
 
         HStack(spacing: 40 * layoutScale) {
             Button(action: onPrevious) {
-                Image(systemName: "arrow.left")
-                    .font(.system(size: 26 * layoutScale, weight: .semibold))
+                // The same filled arrow as Start and pause, so the controls read as one set.
+                Image("IconArrow")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 30 * layoutScale, height: 30 * layoutScale)
+                    .scaleEffect(x: -1)
                     .foregroundStyle(canGoBack ? Theme.ink : Theme.fgRest)
                     .frame(width: side, height: side)
                     .background(
@@ -51,8 +56,11 @@ struct WorkoutControls: View {
             .accessibilityLabel(isPaused ? "Resume" : "Pause")
 
             Button(action: onNext) {
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 26 * layoutScale, weight: .semibold))
+                Image("IconArrow")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 30 * layoutScale, height: 30 * layoutScale)
                     .foregroundStyle(Theme.ink)
                     .frame(width: side, height: side)
                     .background(Theme.white, in: RoundedRectangle(cornerRadius: corner, style: .continuous))

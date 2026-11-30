@@ -59,8 +59,19 @@ struct Move: Identifiable, Equatable {
 }
 
 enum WorkoutCatalog {
+    /// Named after what its moves train, so the card promises what the workout delivers.
+    static let title = "Abs & Shoulders"
+
+    /// How long the whole workout takes, as a chip shows it.
+    static var durationLabel: String { durationLabel(seconds: moves.reduce(0) { $0 + $1.duration }) }
+
+    /// "40 sec" under a minute, otherwise whole minutes rounded up so the promise is never short.
+    static func durationLabel(seconds: TimeInterval) -> String {
+        seconds < 60 ? "\(Int(seconds)) sec" : "\(Int((seconds / 60).rounded(.up))) min"
+    }
+
     static let moves: [Move] = [
-        Move(id: 1, name: "ABS", duration: 20 * 5, repInterval: 5, media: .video("Sequence01")),
+        Move(id: 1, name: "Abs", duration: 20 * 5, repInterval: 5, media: .video("Sequence01")),
         Move(id: 2, name: "Dumbbell shoulder press", duration: 20 * 2, repInterval: 2, media: .video("Sequence04")),
     ]
 }

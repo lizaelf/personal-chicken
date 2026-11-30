@@ -35,11 +35,15 @@ struct OnboardingView: View {
     }
 
     private static let week = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+    private static let spokenDays = [
+        "Mo": "Monday", "Tu": "Tuesday", "We": "Wednesday", "Th": "Thursday",
+        "Fr": "Friday", "Sa": "Saturday", "Su": "Sunday",
+    ]
     private var today: String { FitnessLog.weekdayId(for: Date()) }
 
     private var trainingDays: Set<String> {
         let saved = Set(trainingDaysRaw.split(separator: ",").map(String.init).filter { !$0.isEmpty })
-        return (saved.isEmpty ? Set(HomeView.everyOtherTrainingDays(from: today)) : saved).union([today])
+        return saved.isEmpty ? Set(HomeView.everyOtherTrainingDays(from: today)) : saved
     }
 
     var body: some View {
@@ -95,17 +99,11 @@ struct OnboardingView: View {
             }
             .frame(width: 44, height: 44)
 
-            HStack(spacing: 8) {
-                ForEach(0..<Self.pageCount, id: \.self) { index in
-                    Capsule()
-                        .fill(index <= page ? Theme.coral : Color.clear)
-                        .overlay { Capsule().stroke(Theme.coral, lineWidth: 1) }
-                        .frame(width: 32, height: 8)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Step \(page + 1) of \(Self.pageCount)")
+            ProgressPips(total: Self.pageCount, filled: page + 1)
+                .frame(width: 168)
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Step \(page + 1) of \(Self.pageCount)")
 
             ZStack {
                 if page == 0 {
@@ -129,42 +127,26 @@ struct OnboardingView: View {
     /// The visible chicken is the same height on every screen, standing on the same line, so the art does not jump
     /// as the pages change. Each source image has its own transparent margin; the fractions below are the share of
     /// the image's height (and, for the animation, the horizontal centre) the chicken itself takes up.
-    private static let heroBox: CGFloat = 240
-    private static let chickenHeight: CGFloat = 224
+    private static let heroBox: CGFloat = 280
+    private static let chickenHeight: CGFloat = 264
+    /// The first screen has no control under its title, so its chicken stands larger.
+    private static let welcomeChickenHeight: CGFloat = 336
 
     private func page<Hero: View, Control: View>(
         eyebrow: String? = nil,
-        title: String,
-        subtitle: String? = nil,
+        title: Text,
+        heroBox: CGFloat = Self.heroBox,
         @ViewBuilder hero: () -> Hero,
         @ViewBuilder control: () -> Control
     ) -> some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 0) {
                 hero()
-                    .frame(maxWidth: .infinity, minHeight: Self.heroBox, maxHeight: Self.heroBox, alignment: .bottom)
+                    .frame(maxWidth: .infinity, minHeight: heroBox, maxHeight: heroBox, alignment: .bottom)
                     .accessibilityHidden(true)
 
-                VStack(spacing: Theme.Space.sm) {
-                    if let eyebrow {
-                        Text(eyebrow)
-                            .font(Theme.Text.title3)
-                            .foregroundStyle(Theme.fgAccent)
-                    }
-                    Text(title)
-                        .font(Theme.Text.picker)
-                        .foregroundStyle(Theme.fgPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(Theme.Text.body)
-                            .foregroundStyle(Theme.fgSecondary)
-                    }
-                }
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 28)
+                titleBlock(eyebrow: eyebrow, title: title)
+                    .padding(.top, 28)
 
                 control()
                     .frame(maxWidth: .infinity)
@@ -174,6 +156,35 @@ struct OnboardingView: View {
             .padding(.top, Theme.Space.lg)
             .padding(.bottom, Theme.Space.lg)
         }
+    }
+
+    private func titleBlock(eyebrow: String?, title: Text, lines: [String]? = nil) -> some View {
+        VStack(spacing: Theme.Space.sm) {
+            if let eyebrow {
+                Text(eyebrow)
+                    .font(Theme.Text.title3)
+                    .foregroundStyle(Theme.fgAccent)
+            }
+            Group {
+                if let lines {
+                    // The welcome title stands a size above the other steps' titles.
+                    VStack(spacing: -4) {
+                        ForEach(lines, id: \.self) { Text($0) }
+                    }
+                    .font(.heading(size: Theme.Size.picker + 4, relativeTo: .largeTitle))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(title)
+                } else {
+                    title
+                }
+            }
+            .font(Theme.Text.picker)
+            .foregroundStyle(Theme.fgPrimary)
+            .accessibilityAddTraits(.isHeader)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
     }
 
     /// `chickenShare` is the chicken's share of the image height; `belowFeet` the empty share under its feet, which
@@ -189,33 +200,58 @@ struct OnboardingView: View {
 
     // MARK: Screen 1: the promise
 
+    /// The chicken stands where it does on every step; the greeting sits low, just above the button.
     private var howItWorks: some View {
-        page(eyebrow: "Hi, I’m Coco!", title: "Short workouts\nat home", subtitle: "With minimum equipment.") {
+        VStack(spacing: 0) {
             // The animation's chicken fills 96% of its frame's height and sits right of centre (64% across).
-            let height = Self.chickenHeight / 0.96
+            let height = Self.welcomeChickenHeight / 0.96
             ChickenMediaView(media: .video("SequenceAbs"), isPlaying: !reduceMotion)
                 .frame(width: height * 935 / 1071, height: height)
                 .offset(x: -height * 935 / 1071 * 0.14, y: height * 0.019)
-        } control: {
-            EmptyView()
+                .frame(maxWidth: .infinity, minHeight: Self.welcomeChickenHeight + 16, maxHeight: Self.welcomeChickenHeight + 16, alignment: .bottom)
+                .accessibilityHidden(true)
+
+            Spacer(minLength: Theme.Space.lg)
+            titleBlock(
+                eyebrow: "Hi, I’m Coco!",
+                // SwiftUI ignores negative line spacing, so the two lines are stacked to sit closer than Gaegu's own leading.
+                title: Text("Short workouts\nat home"),
+                lines: ["Short workouts", "at home"]
+            )
+                .padding(.bottom, Theme.Space.xl + Theme.Space.xl)
         }
+        .padding(.horizontal, Theme.Space.gutter)
+        // Lower than the other steps' heroes, so the chicken stands closer to its greeting.
+        .padding(.top, Theme.Space.lg + 48)
     }
 
     // MARK: Screen 2: current weight
 
     private var pickWeight: some View {
-        page(title: "Your current weight", subtitle: "Your starting point. Only you see it.") {
-            still("ChickenOverheadPress", chickenShare: 0.91, belowFeet: 0.066)
+        page(title: Text("Your current weight")) {
+            // Same size as the goal step's chicken: the same wide dumbbell pose, shown ~12% smaller.
+            still("ChickenOverheadPress", chickenShare: 0.91 / 0.88, belowFeet: 0.066)
         } control: {
-            WeightWheels(unit: weightUnit, whole: $weightWhole, tenth: $weightTenth)
+            WeightWheels(unit: weightUnit, whole: $weightWhole, tenth: $weightTenth, onUnitChange: switchUnit)
         }
+    }
+
+    /// kg or lb, chosen once here (the third drum) and kept for the whole app; the number keeps the same weight.
+    private func switchUnit(to unit: String) {
+        guard unit != weightUnit else { return }
+        let weightKg = WeightWheels.kg(whole: weightWhole, tenth: weightTenth, unit: weightUnit)
+        let goalKg = WeightWheels.kg(whole: goalWhole, tenth: goalTenth, unit: weightUnit)
+        weightUnit = unit
+        (weightWhole, weightTenth) = WeightWheels.parts(kg: weightKg, unit: unit)
+        (goalWhole, goalTenth) = WeightWheels.parts(kg: goalKg, unit: unit)
     }
 
     // MARK: Screen 3: goal weight
 
     private var pickGoal: some View {
-        page(title: "Your goal weight", subtitle: "Where we’re heading together.") {
-            still("ChickenShoulderPress", chickenShare: 0.873, belowFeet: 0.009)
+        page(title: Text("Your \(Text("goal").foregroundStyle(Theme.fgAccent)) weight")) {
+            // This pose is wide (arms and dumbbells out), so it reads larger at the same height; shown ~12% smaller.
+            still("ChickenShoulderPress", chickenShare: 0.873 / 0.88, belowFeet: 0.009)
         } control: {
             WeightWheels(unit: weightUnit, whole: $goalWhole, tenth: $goalTenth)
         }
@@ -224,13 +260,18 @@ struct OnboardingView: View {
     // MARK: Screen 4: which days to train
 
     private var pickDays: some View {
-        page(title: "When do we train?") {
-            still("ChickenWingStretch", chickenShare: 0.87, belowFeet: 0.073)
+        page(title: Text("When do we train?")) {
+            // Same size as the steps before it (~12% under the shared height).
+            still("ChickenWingStretch", chickenShare: 0.87 / 0.88, belowFeet: 0.073)
         } control: {
             ChickenDayChipRow(
                 items: Self.week,
                 title: { $0 },
                 isSelected: { trainingDays.contains($0) },
+                spokenTitle: { id in
+                    let name = Self.spokenDays[id] ?? id
+                    return id == today ? "\(name), today" : name
+                },
                 action: toggle
             )
             .padding(.top, 8)
@@ -240,9 +281,14 @@ struct OnboardingView: View {
     // MARK: Behaviour
 
     private func toggle(_ id: String) {
-        guard id != today else { return }
+        // Any day can be switched off, today included, as long as one workout day is left.
         var days = trainingDays
-        if days.contains(id) { days.remove(id) } else { days.insert(id) }
+        if days.contains(id) {
+            guard days.count > 1 else { return }
+            days.remove(id)
+        } else {
+            days.insert(id)
+        }
         trainingDaysRaw = Self.week.filter { days.contains($0) }.joined(separator: ",")
         pickTick += 1
     }

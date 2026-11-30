@@ -16,20 +16,23 @@ enum Theme {
     static let canvas = Color(red: 253 / 255, green: 246 / 255, blue: 236 / 255)
     /// #2C1F1C
     static let fgPrimary = Color(red: 44 / 255, green: 31 / 255, blue: 28 / 255)
-    /// #978A82
-    static let fgSecondary = Color(red: 151 / 255, green: 138 / 255, blue: 130 / 255)
-    /// #BCB4AF
-    static let fgRest = Color(red: 188 / 255, green: 180 / 255, blue: 175 / 255)
+    /// #695E57 — 4.5:1 even on its own 20% tint (bgSoft)
+    static let fgSecondary = Color(red: 105 / 255, green: 94 / 255, blue: 87 / 255)
+    /// #998D85 — 3:1 on canvas, the floor for a de-emphasised but readable label
+    static let fgRest = Color(red: 153 / 255, green: 141 / 255, blue: 133 / 255)
     /// #E85C5C
     static let fgAccent = Color(red: 232 / 255, green: 92 / 255, blue: 92 / 255)
-    /// #3EAE6F
-    static let fgPositive = Color(red: 62 / 255, green: 174 / 255, blue: 111 / 255)
+    /// #2E8253 — 4.5:1 on surface
+    static let fgPositive = Color(red: 46 / 255, green: 130 / 255, blue: 83 / 255)
     /// #3A2A26
     static let fgInverse = Color(red: 58 / 255, green: 42 / 255, blue: 38 / 255)
-    static let fgMuted = Color.black.opacity(0.4)
+    /// Solid, not a black overlay: a 40% black read only 2.8:1 on canvas.
+    static let fgMuted = fgSecondary
     /// #F0E4D8
     static let bgMuted = Color(red: 240 / 255, green: 228 / 255, blue: 216 / 255)
     static let bgSoft = fgSecondary.opacity(0.2)
+    /// Plain day circle in the statistics calendar: lighter than bgSoft so the marked days stand out; its numbers still read 5:1.
+    static let calDay = fgSecondary.opacity(0.12)
     /// #FFF8F1
     static let surface = Color(red: 255 / 255, green: 248 / 255, blue: 241 / 255)
     /// #FDF8F1
@@ -62,7 +65,7 @@ enum Theme {
     static let gridWeak = fgPrimary.opacity(0.06)
     static let gridStrong = fgPrimary.opacity(0.12)
     static let chartFill = fgAccent.opacity(0.16)
-    static let noteTime = fgSecondary.opacity(0.8)
+    static let noteTime = fgSecondary
 
     enum Space {
         static let xs: CGFloat = 4
@@ -73,7 +76,7 @@ enum Theme {
         static let gutter: CGFloat = 16
         static let cardGap: CGFloat = 8
         static let tabGap: CGFloat = 9
-        static let tabTop: CGFloat = 24
+        static let tabTop: CGFloat = 12
         static let tabHeight: CGFloat = 43
         static let homeBar: CGFloat = 34
     }
@@ -95,8 +98,12 @@ enum Theme {
         static let callout: CGFloat = 14
         static let chip: CGFloat = 13
         static let caption: CGFloat = 12
+        /// Chevrons and other small glyphs inside controls.
         static let iconSm: CGFloat = 14
-        static let iconMd: CGFloat = 18
+        /// Every standalone icon: chips, buttons, the streak badge.
+        static let iconMd: CGFloat = 20
+        /// Arrow that sits inline with callout text, e.g. the weekly weight change.
+        static let iconInline: CGFloat = 9
     }
 
     enum Text {

@@ -11,7 +11,7 @@ final class ChickenUITests: XCTestCase {
     }
 
     func testLaunchShowsHome() {
-        XCTAssertTrue(app.staticTexts["Abs & Glutes"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Abs & Shoulders"].firstMatch.exists)
         XCTAssertTrue(app.buttons["Add weight"].exists)
         XCTAssertTrue(app.buttons["Settings"].firstMatch.exists)
         for tab in ["Home", "Workouts", "Statistics"] {
@@ -21,7 +21,7 @@ final class ChickenUITests: XCTestCase {
 
     func testTabNavigation() {
         app.buttons["Workouts"].tap()
-        XCTAssertTrue(app.staticTexts["Extra workouts"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Workouts"].firstMatch.waitForExistence(timeout: 3))
 
         app.buttons["Statistics"].tap()
         XCTAssertTrue(app.staticTexts["Calories burned"].firstMatch.waitForExistence(timeout: 3))
