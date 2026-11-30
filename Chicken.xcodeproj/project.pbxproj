@@ -15,6 +15,7 @@
 		52C136288F99449D80E1B622 /* WorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A68430A07FB04FAA87632F4A /* WorkoutView.swift */; };
 		53AEC853BFC84F6B99516B64 /* CompletionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76E22030C69F4D9D8B12233F /* CompletionView.swift */; };
 		58B54CDCA385422C87148280 /* ProgressPips.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB8AE2095FC4445B40C7A65 /* ProgressPips.swift */; };
+		A1C0D15F0000000000000011 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0D15F0000000000000012 /* OnboardingView.swift */; };
 		635AE1D3DDBB4CF8A0B54EE4 /* WorkoutSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 362631EE3AC44BE8969C6974 /* WorkoutSession.swift */; };
 		6D7F5875484C420390E2215D /* WorkearFont-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D172FFA461974BD68D2D64FE /* WorkearFont-Regular.ttf */; };
 		A1C0D15F0000000000000001 /* WixMadeforDisplay.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1C0D15F0000000000000002 /* WixMadeforDisplay.ttf */; };
@@ -79,6 +80,7 @@
 		A68430A07FB04FAA87632F4A /* WorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutView.swift; sourceTree = "<group>"; };
 		A6EB6077B16341DE851559E2 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		ABB8AE2095FC4445B40C7A65 /* ProgressPips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressPips.swift; sourceTree = "<group>"; };
+		A1C0D15F0000000000000012 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		B7E1COMPFILE00000000001 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		B7E1HOMEFILE00000000001 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		C33PRIVFILE000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -153,6 +155,7 @@
 				A68430A07FB04FAA87632F4A /* WorkoutView.swift */,
 				76E22030C69F4D9D8B12233F /* CompletionView.swift */,
 				ABB8AE2095FC4445B40C7A65 /* ProgressPips.swift */,
+				A1C0D15F0000000000000012 /* OnboardingView.swift */,
 				06D993AFFD4E4776BEFF37E5 /* WorkoutControls.swift */,
 			);
 			path = Views;
@@ -369,6 +372,7 @@
 				52C136288F99449D80E1B622 /* WorkoutView.swift in Sources */,
 				53AEC853BFC84F6B99516B64 /* CompletionView.swift in Sources */,
 				58B54CDCA385422C87148280 /* ProgressPips.swift in Sources */,
+				A1C0D15F0000000000000011 /* OnboardingView.swift in Sources */,
 				527A23BBC8A9475E913A73BB /* WorkoutControls.swift in Sources */,
 				B7E1HOMEBUILD00000000001 /* HomeView.swift in Sources */,
 				B7E1COMPBUILD00000000001 /* Components.swift in Sources */,

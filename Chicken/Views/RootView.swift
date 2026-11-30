@@ -5,6 +5,8 @@ struct RootView: View {
     @State private var session = WorkoutSession()
     @State private var log = FitnessLog()
     @State private var showSplash = true
+    /// Onboarding shows once, on the first launch, after the splash.
+    @AppStorage("onboardingDone") private var onboardingDone = false
 
     var body: some View {
         phaseStack
@@ -29,11 +31,18 @@ struct RootView: View {
         ZStack {
             switch session.phase {
             case .home:
-                HomeView(session: session, log: log)
-                    .transition(.asymmetric(
-                        insertion: .move(edge: .leading).combined(with: .opacity),
-                        removal: .identity
-                    ))
+                if onboardingDone {
+                    HomeView(session: session, log: log)
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .leading).combined(with: .opacity),
+                            removal: .identity
+                        ))
+                } else {
+                    OnboardingView(log: log) {
+                        withAnimation(.easeInOut(duration: 0.35)) { onboardingDone = true }
+                    }
+                    .transition(.opacity)
+                }
             case .countdown:
                 CountdownView(session: session)
                     .background { BoilingPaperBackground() }

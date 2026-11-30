@@ -707,6 +707,51 @@ struct WeightLogSheet: View {
     }
 }
 
+/// The weight drums on their own (whole number, tenth, unit), for places other than the log sheet.
+struct WeightWheels: View {
+    let unit: String
+    @Binding var whole: Int
+    @Binding var tenth: Int
+    @State private var choice: WeightWheelReadout
+
+    init(unit: String, whole: Binding<Int>, tenth: Binding<Int>) {
+        self.unit = unit
+        _whole = whole
+        _tenth = tenth
+        _choice = State(initialValue: WeightWheelReadout(whole: whole.wrappedValue, tenth: tenth.wrappedValue))
+    }
+
+    /// Splits kilograms into the drums' whole and tenth, in the shown unit.
+    static func parts(kg: Double, unit: String) -> (whole: Int, tenth: Int) {
+        let display = unit == "lb" ? kg * 2.2046226218 : kg
+        let rounded = (display * 10).rounded() / 10
+        let whole = min(200, max(30, Int(rounded.rounded(.down))))
+        return (whole, Int((rounded * 10).rounded()) % 10)
+    }
+
+    /// The drums' reading back in kilograms.
+    static func kg(whole: Int, tenth: Int, unit: String) -> Double {
+        let display = Double(whole) + Double(tenth) / 10
+        return unit == "lb" ? display / 2.2046226218 : display
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            WeightDrum(values: Array(30...200), selection: $whole, choice: choice, part: .whole)
+                .frame(width: 96, height: 220)
+            Text(".")
+                .font(Theme.Text.pickerMark)
+                .foregroundStyle(Theme.fgPrimary)
+            WeightDrum(values: Array(0...9), selection: $tenth, choice: choice, part: .tenth)
+                .frame(width: 56, height: 220)
+            Text(unit)
+                .font(Theme.Text.title2)
+                .foregroundStyle(Theme.fgPrimary)
+                .padding(.leading, 4)
+        }
+    }
+}
+
 private final class WeightWheelReadout {
     var whole: Int
     var tenth: Int
