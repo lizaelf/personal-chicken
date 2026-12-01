@@ -40,19 +40,26 @@ struct HomeView: View {
     @State private var workoutCardTick = 0
     @State private var loggedWeightKg: Double?
 
-    private var usesSampleWeight: Bool { log.weeklyWeightChange == nil }
+    /// Settings → "Test data": fills the app with made-up weights, workouts and calories to look at the design.
+    /// Off by default, so everything shown is the user's own.
+    @AppStorage(SampleData.storageKey) private var showSampleData = false
+    private var usesSampleWeight: Bool { showSampleData }
+    /// A real weigh-in exists (or test data stands in for one).
+    private var hasWeight: Bool { showSampleData || loggedWeightKg != nil || log.latestWeight != nil }
     private var currentWeightKg: Double {
-        loggedWeightKg ?? log.latestWeight?.kg ?? FitnessStats.baselineWeightKg
+        if showSampleData { return FitnessStats.baselineWeightKg }
+        return loggedWeightKg ?? log.latestWeight?.kg ?? 0
     }
     private var streakCount: Int {
+        if showSampleData { return SampleData.streak }
         // Today always counts as a streak day, so the very first launch already shows 1.
         let todayLogged = log.workoutDays.contains(FitnessLog.key(for: Date()))
         return log.streak(trainingDays: trainingDays) + (todayLogged ? 0 : 1)
     }
     private var streakLabel: String { streakCount == 1 ? "day streak" : "days streak" }
     private var shownWeeklyChange: Double? {
-        if let change = log.weeklyWeightChange { return change }
-        return currentWeightKg - FitnessStats.baselineLastWeekKg
+        if showSampleData { return currentWeightKg - FitnessStats.baselineLastWeekKg }
+        return log.weeklyWeightChange
     }
 
     var body: some View {
@@ -113,7 +120,7 @@ struct HomeView: View {
                         .transition(.opacity)
 
                     WeightLogSheet(
-                        initialKg: editingGoal ? (goalWeightKg > 0 ? goalWeightKg : currentWeightKg) : (pastWeightKg ?? currentWeightKg),
+                        initialKg: editingGoal ? (goalWeightKg > 0 ? goalWeightKg : startingWeightKg) : (pastWeightKg ?? startingWeightKg),
                         unit: weightUnit,
                         title: editingGoal ? "Your goal weight" : "Your current weight",
                         actionTitle: editingGoal ? "Save goal" : "Log weight",
@@ -207,7 +214,8 @@ struct HomeView: View {
 
     private func dayStrip(width: CGFloat, proxy: ScrollViewProxy) -> some View {
         let scroller = ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 9) {
+            // Not lazy: a lazy stack guesses the width of days it hasn't drawn, so the jump to today landed a few days off.
+            HStack(spacing: 9) {
                 ForEach(homeDays) { day in
                     Group {
                         if day.id == selectedDay, let copy = dayCopy(for: day) {
@@ -250,7 +258,11 @@ struct HomeView: View {
         // The selected day settles at the page margin, not against the screen edge.
         .contentMargins(.leading, Theme.Space.gutter, for: .scrollContent)
         .onAppear {
+            // The strip holds a year of days lazily; on a cold first launch (and on newer iOS) the jump can run before
+            // the cells exist and leave the strip on its blank trailing padding. Repeat it once layout has settled.
             proxy.scrollTo(selectedDay, anchor: .leading)
+            DispatchQueue.main.async { proxy.scrollTo(selectedDay, anchor: .leading) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { proxy.scrollTo(selectedDay, anchor: .leading) }
         }
         .onChange(of: selectedDay) { _, id in
             ensureForwardDays(near: id)
@@ -584,7 +596,7 @@ struct HomeView: View {
             return .train(live: true, title: WorkoutCatalog.title, image: "ChickenAbs")
         }
         if (day.isPast && trainingDays.contains(day.label)) || isFutureTraining(day) {
-            let wing = day.label == "Fr"
+            let wing = showSampleData && day.label == "Fr"
             return .train(
                 live: false,
                 title: wing ? "Wing press" : WorkoutCatalog.title,
@@ -686,7 +698,10 @@ struct HomeView: View {
     private var weightCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center, spacing: 16) {
-                if selectedHomeDay?.isToday != false {
+                if selectedHomeDay?.isToday != false && !hasWeight {
+                    weightEmpty
+                    weightAddButton
+                } else if selectedHomeDay?.isToday != false {
                     weightFilled(currentWeightKg)
                     weightAddButton
                 } else if let kg = pastWeightKg {
@@ -719,6 +734,8 @@ struct HomeView: View {
                 Text("My weight")
                     .font(Theme.Text.callout)
                     .foregroundStyle(Theme.fgSecondary)
+                    .lineLimit(1)
+                    .fixedSize()
                 Text(formattedWeight(kg))
                     .font(Theme.Text.title2)
                     .foregroundStyle(Theme.fgPrimary)
@@ -752,12 +769,15 @@ struct HomeView: View {
                 }
             }
 
-            if showsTrend {
+            if showsTrend && !sparklineValues.isEmpty {
                 WeightSparkline(values: sparklineValues)
                     .id(sparklineValues)
                     .foregroundStyle(changeColor(shownWeeklyChange ?? 0))
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)
+            } else if showsTrend {
+                // Keeps the add button at the trailing edge when there is no trend line yet.
+                Spacer(minLength: 0)
             }
         }
     }
@@ -767,7 +787,11 @@ struct HomeView: View {
             Text("My weight")
                 .font(Theme.Text.callout)
                 .foregroundStyle(Theme.fgSecondary)
-            Text(selectedHomeDay?.isPast == true ? "No weigh-in that day." : "We’ll see… in the future.")
+            Text(
+                selectedHomeDay?.isPast == true ? "No weigh-in that day."
+                    : selectedHomeDay?.isToday != false ? "Add your first weigh-in."
+                    : "We’ll see… in the future."
+            )
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .font(Theme.Text.title2)
@@ -790,17 +814,18 @@ struct HomeView: View {
                 headerTrailing
             }
 
+            // Cards are narrower than the screen so the next one peeks in at the edge, showing there is more to swipe.
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
+                HStack(spacing: Theme.Space.md) {
                     ForEach(ExtraWorkout.all) { item in
-                        extraWorkoutCard(item, width: cardWidth)
-                            .padding(.horizontal, Theme.Space.gutter)
+                        extraWorkoutCard(item, width: cardWidth - Self.workoutPeek)
                             .id(item.id)
                     }
                 }
                 .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.paging)
+            .contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $workoutCardID, anchor: .leading)
             .onChange(of: workoutCardID) { previous, next in
                 guard previous != nil, next != nil, previous != next else { return }
@@ -808,22 +833,14 @@ struct HomeView: View {
             }
             .sensoryFeedback(.selection, trigger: workoutCardTick)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            workoutPageDots
+            // Same gap above the tab bar as under Home's weight card.
+            .padding(.bottom, Theme.Space.cardGap)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// Shows there is more than one workout to swipe through, and which one is in view.
-    private var workoutPageDots: some View {
-        let current = workoutCardID ?? ExtraWorkout.all.first?.id
-        let index = ExtraWorkout.all.firstIndex { $0.id == current } ?? 0
-        return ProgressPips(total: ExtraWorkout.all.count, filled: index + 1, marksCurrentOnly: true)
-            .frame(width: 84)
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Workout \(index + 1) of \(ExtraWorkout.all.count)")
-    }
+    /// How much of the next workout card shows at the right edge.
+    private static let workoutPeek: CGFloat = 20
 
     private func extraWorkoutCard(_ item: ExtraWorkout, width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -893,19 +910,27 @@ struct HomeView: View {
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 8) {
+                        caloriesCard
+                        if hasWeight {
                         StatsTrendCard(
                             title: "Weight",
                             value: String(format: "%.1f", displayWeight(currentWeightKg)),
                             unit: weightUnit,
-                            delta: formattedChange(usesSampleWeight ? currentWeightKg - FitnessStats.startWeightKg : (log.weeklyWeightChange ?? 0)),
-                            deltaColor: changeColor(usesSampleWeight ? currentWeightKg - FitnessStats.startWeightKg : (log.weeklyWeightChange ?? 0)),
-                            chartColor: changeColor(usesSampleWeight ? currentWeightKg - FitnessStats.startWeightKg : (log.weeklyWeightChange ?? 0)),
-                            values: usesSampleWeight ? FitnessStats.weightTrend(endingAt: currentWeightKg) : recentWeightValues,
-                            startLabel: usesSampleWeight ? "Jul 12" : recentWeightStartLabel,
-                            goal: goalWeightKg > 0 ? displayWeight(goalWeightKg) : nil,
-                            goalLabel: goalWeightKg > 0 ? "Goal \(formattedWeight(goalWeightKg))" : nil
+                            // No change shown until there is a weigh-in from a week before to compare with.
+                            delta: shownWeeklyChange.map(formattedChange) ?? "",
+                            deltaColor: changeColor(shownWeeklyChange ?? 0),
+                            chartColor: changeColor(shownWeeklyChange ?? 0),
+                            values: usesSampleWeight
+                                ? FitnessStats.weightTrend(endingAt: currentWeightKg).map { $0.map(displayWeight) }
+                                : statsWeights.map { Optional(displayWeight($0.kg)) },
+                            startLabel: FitnessStats.shortDate(FitnessStats.statsWindowStart),
+                            positions: usesSampleWeight ? nil : statsWeights.map { $0.position }
                         )
                         .id(currentWeightKg)
+                        } else {
+                            noWeightCard
+                        }
+                        goalWeightCard
                         statsCalendarCard
                         Image("StatsProgress")
                             .resizable()
@@ -913,7 +938,6 @@ struct HomeView: View {
                             .frame(maxWidth: .infinity)
                             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous))
                             .padding(.horizontal, -Theme.Space.gutter)
-                            .id("statsStreak")
                             .accessibilityLabel("Progress looks good on you!")
                     }
                     .padding(.horizontal, Theme.Space.gutter)
@@ -931,8 +955,10 @@ struct HomeView: View {
 
     private var statsCalendarCard: some View {
         VStack(spacing: 24) {
-            ForEach(FitnessStats.recentMonths(count: 2, log: log, trainingDays: trainingDays)) { month in
+            ForEach(Array(FitnessStats.upcomingMonths(count: 2, log: log, trainingDays: trainingDays, sample: showSampleData).enumerated()), id: \.element.id) { index, month in
+                // The streak badge jumps here: this month, where the streak is being built.
                 statsMonthBlock(month)
+                    .id(index == 0 ? "statsStreak" : "statsMonth\(month.id)")
             }
         }
         .padding(24)
@@ -1130,27 +1156,7 @@ struct HomeView: View {
             }
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 16) {
-                    SettingsGroup {
-                        SettingsValueRow(
-                            title: "Notifications",
-                            value: notes.count > 0 ? "\(notes.count)" : nil
-                        ) {
-                            withAnimation(.frameByFrame(.easeInOut(duration: 0.25))) {
-                                showingSettings = false
-                                showingNotifications = true
-                            }
-                        }
-                        .accessibilityLabel(
-                            notes.isEmpty ? "Notifications" : "Notifications, \(notes.count)"
-                        )
-                    }
-
-                    SettingsGroup {
-                        SettingsToggleRow(title: "Sounds", isOn: Bindable(session).soundsEnabled)
-                        SettingsToggleRow(title: "Scroll haptics", isOn: $scrollHapticsEnabled)
-                    }
-
+                VStack(alignment: .leading, spacing: Theme.Space.cardGap) {
                     SettingsGroup {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Workout days")
@@ -1188,6 +1194,27 @@ struct HomeView: View {
                             editingGoal = true
                             showingWeightSheet = true
                         }
+                    }
+
+                    SettingsGroup {
+                        SettingsValueRow(
+                            title: "Notifications",
+                            value: notes.count > 0 ? "\(notes.count)" : nil
+                        ) {
+                            withAnimation(.frameByFrame(.easeInOut(duration: 0.25))) {
+                                showingSettings = false
+                                showingNotifications = true
+                            }
+                        }
+                        .accessibilityLabel(
+                            notes.isEmpty ? "Notifications" : "Notifications, \(notes.count)"
+                        )
+                    }
+
+                    SettingsGroup {
+                        SettingsToggleRow(title: "Sounds", isOn: Bindable(session).soundsEnabled)
+                        SettingsToggleRow(title: "Scroll haptics", isOn: $scrollHapticsEnabled)
+                        SettingsToggleRow(title: "Test data", isOn: $showSampleData)
                     }
 
                     SettingsGroup {
@@ -1271,8 +1298,168 @@ struct HomeView: View {
     }
 
     private var sparklineValues: [Double] {
-        if !usesSampleWeight { return log.weights.suffix(6).map(\.kg) }
+        if !usesSampleWeight { return log.weights.count >= 2 ? log.weights.suffix(6).map(\.kg) : [] }
         return Array((FitnessStats.baselineTrend.dropLast() + [currentWeightKg]).suffix(6))
+    }
+
+    /// Where the weight drums start: the last weigh-in, or a round number before there is one.
+    private var startingWeightKg: Double {
+        hasWeight ? currentWeightKg : Double(Int(FitnessStats.baselineWeightKg))
+    }
+
+    /// Statistics before the first weigh-in: says so and offers to add one.
+    private var noWeightCard: some View {
+        Button {
+            showingWeightSheet = true
+        } label: {
+            HStack(alignment: .bottom, spacing: 4) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Weight")
+                        .font(Theme.Text.headline)
+                        .foregroundStyle(Theme.fgPrimary)
+                    Text("No weigh-ins yet")
+                        .font(Theme.Text.title2)
+                        .foregroundStyle(Theme.fgSecondary)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.fgSecondary)
+                    .padding(.bottom, 6)
+                    .accessibilityHidden(true)
+            }
+            .padding(.top, 20)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous).fill(Theme.surface).chickenShadow() }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Weight, no weigh-ins yet")
+        .accessibilityHint("Opens the weight picker")
+    }
+
+    /// The goal on its own card under the weight: the target, how far is left, and a tap to change it.
+    private var goalWeightCard: some View {
+        let hasGoal = goalWeightKg > 0
+        let left = displayWeight(currentWeightKg) - displayWeight(goalWeightKg)
+        let remaining = !hasWeight ? "Log a weigh-in"
+            : abs(left) < 0.05 ? "Goal reached!"
+            : "\(String(format: "%.1f", abs(left))) \(weightUnit) to go"
+        let progress = goalProgress
+        return Button {
+            editingGoal = true
+            showingWeightSheet = true
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Goal weight")
+                        .font(Theme.Text.headline)
+                        .foregroundStyle(Theme.fgPrimary)
+                    Color.clear.frame(height: 2)
+                    if hasGoal {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(String(format: "%.1f", displayWeight(goalWeightKg)))
+                                .font(Theme.Text.stat)
+                                .foregroundStyle(Theme.fgPrimary)
+                            Text(weightUnit)
+                                .font(Theme.Text.body)
+                                .foregroundStyle(Theme.fgSecondary)
+                        }
+                    } else {
+                        Text("Not set")
+                            .font(Theme.Text.stat)
+                            .foregroundStyle(Theme.fgSecondary)
+                    }
+                }
+                Spacer(minLength: 4)
+                Text(hasGoal ? remaining : "Set a goal")
+                    .font(Theme.Text.body)
+                    .foregroundStyle(Theme.fgSecondary)
+                    .padding(.bottom, 4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Says the card opens the goal picker, level with the title in the top corner.
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.fgSecondary)
+                    .frame(height: 24)
+                    .accessibilityHidden(true)
+            }
+
+            // How much of the way from the first weigh-in to the goal is already behind.
+            if hasGoal, let progress {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.bgMuted)
+                        if progress.share > 0 {
+                            Capsule()
+                                .fill(Theme.fgPositive)
+                                .frame(width: max(8, geo.size.width * progress.share))
+                        }
+                    }
+                }
+                .frame(height: 8)
+                .padding(.top, 16)
+            }
+            }
+            .padding(.top, 20)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous).fill(Theme.surface).chickenShadow() }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(hasGoal ? "Goal weight \(formattedWeight(goalWeightKg)), \(remaining)\(progress.map { ", \(Int(($0.share * 100).rounded())) percent of the way" } ?? "")" : "Goal weight not set")
+        .accessibilityHint("Opens the goal picker")
+    }
+
+    /// The first weigh-in and the share of the way from it to the goal, 0…1. None before there is a weight to start from.
+    private var goalProgress: (startKg: Double, share: Double)? {
+        guard hasWeight, goalWeightKg > 0 else { return nil }
+        let start = showSampleData ? FitnessStats.startWeightKg : (log.weights.first?.kg ?? currentWeightKg)
+        let whole = start - goalWeightKg
+        guard abs(whole) > 0.05 else { return (start, 1) }
+        return (start, min(max((start - currentWeightKg) / whole, 0), 1))
+    }
+
+    /// Calories burned, estimated from finished workouts (see `FitnessStats.workoutCalories`), week by week.
+    private var caloriesCard: some View {
+        let weeks = showSampleData
+            ? SampleData.weeklyCalories
+            : FitnessStats.weeklyCalories(weeks: 8, log: log, fallbackKg: hasWeight ? currentWeightKg : FitnessStats.baselineWeightKg)
+        let thisWeek = weeks.last ?? 0
+        let lastWeek = weeks.dropLast().last ?? 0
+        let change = Int((thisWeek - lastWeek).rounded())
+        let start: Date? = FitnessStats.statsWindowStart
+        return StatsTrendCard(
+            title: "Calories burned",
+            value: "\(Int(thisWeek.rounded()))",
+            unit: "kcal",
+            delta: "\(change > 0 ? "+" : change < 0 ? "−" : "")\(abs(change)) kcal",
+            deltaColor: change > 0 ? Theme.fgPositive : Theme.fgSecondary,
+            chartColor: Theme.fgAccent,
+            values: weeks,
+            startLabel: start.map(FitnessStats.shortDate) ?? "",
+            wholeNumberAxis: true
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Calories burned this week, about \(Int(thisWeek.rounded())) kilocalories, \(change >= 0 ? "up" : "down") \(abs(change)) from last week")
+    }
+
+    /// Weigh-ins inside the Statistics window, each with where its day falls across it. The last weigh-in before
+    /// the window, if any, is carried in at the left edge so the line starts from what was known then.
+    private var statsWeights: [(kg: Double, position: Double)] {
+        let startKey = FitnessLog.key(for: FitnessStats.statsWindowStart)
+        let inside = log.weights.filter { $0.day >= startKey }.compactMap { entry in
+            FitnessLog.date(from: entry.day).map { (kg: entry.kg, position: FitnessStats.statsPosition(of: $0)) }
+        }
+        let carried = log.weights.last { $0.day < startKey }.map { [(kg: $0.kg, position: 0.0)] } ?? []
+        return carried + inside
     }
 
     private var recentWeightValues: [Double?] {
@@ -1396,16 +1583,17 @@ enum FitnessStats {
         return cal
     }()
 
-    fileprivate static func recentMonths(count: Int, log: FitnessLog, trainingDays: Set<String>) -> [FitnessMonth] {
+    /// This month first, then the months after it: what is done so far and the workout days still ahead.
+    fileprivate static func upcomingMonths(count: Int, log: FitnessLog, trainingDays: Set<String>, sample: Bool = false) -> [FitnessMonth] {
         let today = calendar.startOfDay(for: Date())
         return (0..<count).compactMap { offset in
-            guard let date = calendar.date(byAdding: .month, value: -offset, to: today) else { return nil }
+            guard let date = calendar.date(byAdding: .month, value: offset, to: today) else { return nil }
             let year = calendar.component(.year, from: date)
             let month = calendar.component(.month, from: date)
             return FitnessMonth(
                 id: year * 100 + month,
                 name: monthNames[month - 1],
-                cells: cells(year: year, month: month, log: log, trainingDays: trainingDays)
+                cells: cells(year: year, month: month, log: log, trainingDays: trainingDays, sample: sample)
             )
         }
     }
@@ -1416,7 +1604,7 @@ enum FitnessStats {
         return log.didWorkout(year: parts.year ?? 0, month: parts.month ?? 0, day: parts.day ?? 0)
     }
 
-    fileprivate static func cells(year: Int, month: Int, log: FitnessLog, trainingDays: Set<String>) -> [FitnessDay] {
+    fileprivate static func cells(year: Int, month: Int, log: FitnessLog, trainingDays: Set<String>, sample: Bool = false) -> [FitnessDay] {
         var firstParts = DateComponents()
         firstParts.year = year
         firstParts.month = month
@@ -1448,7 +1636,11 @@ enum FitnessStats {
             parts.day = day
             let date = calendar.date(from: parts)
             let isToday = year == todayParts.year && month == todayParts.month && day == todayParts.day
-            let done = date.map { didWorkout(on: $0, log: log) } ?? false
+            let done = date.map { d in
+                didWorkout(on: d, log: log)
+                    // Test data: every past workout day counts as done.
+                    || (sample && calendar.startOfDay(for: d) < today && trainingDays.contains(FitnessLog.weekdayId(for: d)))
+            } ?? false
             let planned = !done && (date.map { d in
                 calendar.startOfDay(for: d) >= today && trainingDays.contains(FitnessLog.weekdayId(for: d))
             } ?? false)
@@ -1466,6 +1658,23 @@ enum FitnessStats {
 
     static var chartEndLabel: String { shortDate(Date()) }
 
+    /// Both Statistics charts cover the same stretch: the eight weeks up to today, starting on a Monday.
+    static var statsWindowStart: Date {
+        let cal = FitnessLog.calendar
+        let back = cal.date(byAdding: .weekOfYear, value: -7, to: Date()) ?? Date()
+        return cal.dateInterval(of: .weekOfYear, for: back)?.start ?? back
+    }
+
+    /// Where a day falls across the Statistics window, 0 at its first day and 1 today.
+    static func statsPosition(of date: Date) -> Double {
+        let cal = FitnessLog.calendar
+        let start = statsWindowStart
+        let today = cal.startOfDay(for: Date())
+        let whole = today.timeIntervalSince(start)
+        guard whole > 0 else { return 1 }
+        return min(max(cal.startOfDay(for: date).timeIntervalSince(start) / whole, 0), 1)
+    }
+
     static func shortDate(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -1473,13 +1682,60 @@ enum FitnessStats {
         return formatter.string(from: date)
     }
 
-    static func axisLabels(for values: [Double?]) -> [String] {
+    /// The one scale a stats chart and its axis share, so a label always sits level with the value it names.
+    /// Counts (`fromZero`) start at 0 and end on a round number; weights hug the data with at least 2 units of room,
+    /// so one weigh-in or a flat week still gets three different labels. The span is always even: the middle label
+    /// is a whole number too.
+    static func chartScale(for values: [Double?], fromZero: Bool) -> ClosedRange<Double> {
         let known = values.compactMap { $0 }
-        guard let minV = known.min(), let maxV = known.max() else { return [] }
-        let top = maxV.rounded(.up)
-        let bot = minV.rounded(.down)
-        let mid = (top + bot) / 2
-        return [top, mid, bot].map { String(format: "%.1f", $0) }
+        if fromZero {
+            let top = max(20, ((known.max() ?? 0) / 20).rounded(.up) * 20)
+            return 0...top
+        }
+        guard let minV = known.min(), let maxV = known.max() else { return 0...2 }
+        var low = minV.rounded(.down)
+        var high = maxV.rounded(.up)
+        if high - low < 2 {
+            let mid = ((low + high) / 2).rounded()
+            low = mid - 1
+            high = mid + 1
+        }
+        if Int(high - low) % 2 != 0 { high += 1 }
+        return low...high
+    }
+
+    static func axisLabels(for scale: ClosedRange<Double>) -> [String] {
+        [scale.upperBound, (scale.upperBound + scale.lowerBound) / 2, scale.lowerBound]
+            .map { String(format: "%.0f", $0) }
+    }
+
+    // MARK: Calories (estimated)
+
+    /// Strength work with light dumbbells, in METs (the Compendium of Physical Activities puts it at 3.5–6).
+    private static let workoutMET = 5.0
+
+    /// Estimated kcal for one finished workout: MET × 3.5 × kg ÷ 200 per minute, over the full workout's length.
+    static func workoutCalories(weightKg: Double) -> Double {
+        let minutes = WorkoutCatalog.moves.reduce(0) { $0 + $1.duration } / 60
+        return workoutMET * 3.5 * weightKg / 200 * minutes
+    }
+
+    /// Estimated kcal per week (Monday start) for the last `weeks` weeks, oldest first; this week last.
+    static func weeklyCalories(weeks: Int, log: FitnessLog, fallbackKg: Double, today: Date = .now) -> [Double] {
+        let cal = FitnessLog.calendar
+        guard let thisWeek = cal.dateInterval(of: .weekOfYear, for: today)?.start else { return [] }
+        return (0..<weeks).reversed().map { back in
+            guard let start = cal.date(byAdding: .weekOfYear, value: -back, to: thisWeek),
+                  let end = cal.date(byAdding: .day, value: 7, to: start) else { return 0 }
+            let from = FitnessLog.key(for: start), to = FitnessLog.key(for: end)
+            return log.workoutDays
+                .filter { $0 >= from && $0 < to }
+                .reduce(0) { total, day in
+                    // The weight logged on or before that day, else the latest known.
+                    let kg = log.weights.last { $0.day <= day }?.kg ?? fallbackKg
+                    return total + workoutCalories(weightKg: kg)
+                }
+        }
     }
 
 }
@@ -1495,12 +1751,17 @@ private struct StatsTrendCard: View {
     let startLabel: String
     var goal: Double? = nil
     var goalLabel: String? = nil
+    var wholeNumberAxis = false
+    /// Where each known value sits across the chart, 0…1; evenly spaced when not given.
+    var positions: [Double]? = nil
 
-    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.fgAccent, values: [Double], startLabel: String) {
+    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.fgAccent, values: [Double], startLabel: String, wholeNumberAxis: Bool = false) {
         self.init(title: title, value: value, unit: unit, delta: delta, deltaColor: deltaColor, chartColor: chartColor, values: values.map { Optional($0) }, startLabel: startLabel)
+        self.wholeNumberAxis = wholeNumberAxis
     }
 
-    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.fgAccent, values: [Double?], startLabel: String, goal: Double? = nil, goalLabel: String? = nil) {
+    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.fgAccent, values: [Double?], startLabel: String, goal: Double? = nil, goalLabel: String? = nil, positions: [Double]? = nil) {
+        self.positions = positions
         self.goal = goal
         self.goalLabel = goalLabel
         self.title = title
@@ -1513,7 +1774,10 @@ private struct StatsTrendCard: View {
         self.startLabel = startLabel
     }
 
-    private var ticks: [String] { FitnessStats.axisLabels(for: values + [goal]) }
+    private var scale: ClosedRange<Double> { FitnessStats.chartScale(for: values + [goal], fromZero: wholeNumberAxis) }
+    private var ticks: [String] { FitnessStats.axisLabels(for: scale) }
+    /// One reading has no span of dates: only today is named under it.
+    private var showsStartLabel: Bool { startLabel != FitnessStats.chartEndLabel }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -1548,13 +1812,13 @@ private struct StatsTrendCard: View {
                 .padding(.bottom, 4)
             }
 
-            HStack(alignment: .center, spacing: 6) {
+            HStack(alignment: .top, spacing: 6) {
                 VStack(spacing: 8) {
-                    WeightTrendChart(values: values, line: chartColor, goal: goal)
+                    WeightTrendChart(values: values, line: chartColor, goal: goal, domain: scale, positions: positions)
                         .frame(height: 128)
                         .clipped()
                     HStack {
-                        Text(startLabel)
+                        if showsStartLabel { Text(startLabel) }
                         Spacer()
                         if let goalLabel {
                             HStack(spacing: 4) {
@@ -1568,16 +1832,20 @@ private struct StatsTrendCard: View {
                     .font(Theme.Text.caption)
                     .foregroundStyle(Theme.fgSecondary)
                 }
-                VStack {
+                // Each label is centred on the exact height of its value: the chart's 4pt inset, its middle, its foot.
+                VStack(alignment: .trailing, spacing: 0) {
                     ForEach(Array(ticks.enumerated()), id: \.offset) { index, label in
                         Text(label)
                             .font(Theme.Text.caption)
                             .foregroundStyle(Theme.fgSecondary)
+                            .fixedSize()
+                            .frame(height: 0)
                         if index < ticks.count - 1 {
                             Spacer(minLength: 0)
                         }
                     }
                 }
+                .padding(.vertical, 4)
                 .frame(height: 128)
             }
         }
@@ -1651,40 +1919,51 @@ private struct WeightProgressSheet: View {
         return "\(amount) to your goal"
     }
 
+    /// First weigh-in on the left, "Goal" on the right, and "Today" under today's point, which sits one slot before
+    /// the goal (the chart places n weights and the goal on n equal steps).
+    private var axisLabels: some View {
+        let count = values.compactMap { $0 }.count
+        return GeometryReader { proxy in
+            let inset: CGFloat = 4
+            let plotW = proxy.size.width - 2 * inset
+            let todayX = inset + plotW * CGFloat(max(count - 1, 0)) / CGFloat(max(count, 1))
+            ZStack(alignment: .topLeading) {
+                if count > 1 {
+                    Text(startLabel)
+                }
+                Text("Today")
+                    .foregroundStyle(Theme.fgPrimary)
+                    .fixedSize()
+                    .alignmentGuide(.leading) { $0[HorizontalAlignment.center] - todayX }
+                Text("Goal")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .frame(height: 16)
+    }
+
     var body: some View {
         ChickenSheet(title: "Your progress", onClose: onClose) {
-
-            VStack(spacing: 4) {
-                Text(formatted(currentKg))
-                    .font(Theme.Text.stat)
-                    .foregroundStyle(Theme.fgPrimary)
-                Text(remaining)
-                    .font(Theme.Text.body)
-                    .foregroundStyle(Theme.fgSecondary)
-            }
-            .accessibilityElement(children: .combine)
-
             VStack(spacing: 8) {
                 WeightTrendChart(
                     values: values,
                     line: Theme.fgAccent,
                     goal: display(goalKg),
-                    goalLabel: "Goal \(formatted(goalKg))",
-                    quietGrid: true
+                    // "Goal" is written under the point, so the label on it is just the weight.
+                    goalLabel: formatted(goalKg),
+                    currentLabel: formatted(currentKg),
+                    quietGrid: true,
+                    goalAsPoint: true
                 )
                 .frame(height: 140)
                 .clipped()
-                HStack {
-                    Text(startLabel)
-                    Spacer()
-                    Text(FitnessStats.chartEndLabel)
-                }
-                .font(Theme.Text.caption)
-                .foregroundStyle(Theme.fgSecondary)
+                axisLabels
+                    .font(Theme.Text.caption)
+                    .foregroundStyle(Theme.fgSecondary)
             }
-            .padding(.top, 24)
+            .padding(.top, 8)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Weight since \(startLabel), with your goal of \(formatted(goalKg))")
+            .accessibilityLabel("Your weight is \(formatted(currentKg)), \(remaining). Weight since \(startLabel), with your goal of \(formatted(goalKg))")
 
             ChickenPrimaryButton(title: "Done") {
                 onClose()
@@ -1715,18 +1994,31 @@ private struct WeightTrendChart: View {
     var goalLabel: String? = nil
     /// Only the major grid lines, faint, for small charts where the line should lead.
     var quietGrid = false
+    /// The goal is drawn as the chart's last point, reached by a dashed line from today's weight, instead of a line
+    /// across the whole chart.
+    var goalAsPoint = false
+    /// Written beside the last weight point.
+    var currentLabel: String? = nil
+    /// The value range the chart spans, shared with its axis labels; padded around the data when not given.
+    var domain: ClosedRange<Double>? = nil
+    /// Where each known value sits across the width, 0…1 (by date); evenly spaced when not given.
+    var positions: [Double]? = nil
 
     init(values: [Double], line: Color = Theme.fgAccent) {
         self.values = values.map { Optional($0) }
         self.line = line
     }
 
-    init(values: [Double?], line: Color = Theme.fgAccent, goal: Double? = nil, goalLabel: String? = nil, quietGrid: Bool = false) {
+    init(values: [Double?], line: Color = Theme.fgAccent, goal: Double? = nil, goalLabel: String? = nil, currentLabel: String? = nil, quietGrid: Bool = false, goalAsPoint: Bool = false, domain: ClosedRange<Double>? = nil, positions: [Double]? = nil) {
         self.values = values
+        self.domain = domain
+        self.positions = positions
         self.line = line
         self.goal = goal
         self.goalLabel = goalLabel
         self.quietGrid = quietGrid
+        self.goalAsPoint = goalAsPoint
+        self.currentLabel = currentLabel
     }
 
     var body: some View {
@@ -1736,10 +2028,12 @@ private struct WeightTrendChart: View {
             let rawMin = ranged.min() ?? 0
             let rawMax = ranged.max() ?? 1
             let pad = max((rawMax - rawMin) * 0.08, 0.2)
-            let minV = rawMin - pad
-            let maxV = rawMax + pad
+            let minV = domain?.lowerBound ?? rawMin - pad
+            let maxV = domain?.upperBound ?? rawMax + pad
             let span = max(maxV - minV, 0.1)
-            let slots = max(known.count - 1, 1)
+            let goalPoint = goalAsPoint && goal != nil
+            // One more slot on the right for the goal point.
+            let slots = max(known.count - (goalPoint ? 0 : 1), 1)
             let inset: CGFloat = 4
             let plotW = size.width - 2 * inset
             let plotH = size.height - 2 * inset
@@ -1771,13 +2065,16 @@ private struct WeightTrendChart: View {
                 row += 1
             }
 
+            // The newest reading is always today, on the right edge, so a single weigh-in sits there too.
+            let lone = known.count == 1 && !goalPoint
             let points: [CGPoint] = known.enumerated().map { index, value in
                 CGPoint(
-                    x: inset + plotW * CGFloat(index) / CGFloat(slots),
+                    x: positions.flatMap { index < $0.count ? inset + plotW * CGFloat($0[index]) : nil }
+                        ?? (lone ? inset + plotW : inset + plotW * CGFloat(index) / CGFloat(slots)),
                     y: inset + plotH * (1 - CGFloat((value - minV) / span))
                 )
             }
-            if let goal {
+            if let goal, !goalPoint {
                 let goalY = inset + plotH * (1 - CGFloat((goal - minV) / span))
                 var goalLine = Path()
                 goalLine.move(to: CGPoint(x: 0, y: goalY))
@@ -1785,10 +2082,11 @@ private struct WeightTrendChart: View {
                 context.stroke(goalLine, with: .color(Theme.fgPrimary.opacity(0.55)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 if let goalLabel {
                     let above = goalY > 20
-                    context.draw(
+                    Self.drawLabel(
                         Text(goalLabel).font(Theme.Text.caption).foregroundStyle(Theme.fgSecondary),
                         at: CGPoint(x: size.width - 2, y: above ? goalY - 4 : goalY + 4),
-                        anchor: above ? .bottomTrailing : .topTrailing
+                        anchor: above ? .bottomTrailing : .topTrailing,
+                        in: &context, bounds: size
                     )
                 }
             }
@@ -1808,10 +2106,64 @@ private struct WeightTrendChart: View {
             points.dropFirst().forEach { stroke.addLine(to: $0) }
             context.stroke(stroke, with: .color(line), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
 
+            if goalPoint, let goal {
+                let target = CGPoint(
+                    x: inset + plotW,
+                    y: inset + plotH * (1 - CGFloat((goal - minV) / span))
+                )
+                var dash = Path()
+                dash.move(to: last)
+                dash.addLine(to: target)
+                context.stroke(dash, with: .color(line), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 5]))
+
+                let ring = Path(ellipseIn: CGRect(x: target.x - 4.5, y: target.y - 4.5, width: 9, height: 9))
+                context.fill(ring, with: .color(Theme.surface))
+                context.stroke(ring, with: .color(line), lineWidth: 2)
+                if let goalLabel {
+                    // Left of the point, level with it, clear of the dashed line rising from the left.
+                    Self.drawLabel(
+                        Text(goalLabel).font(Theme.Text.caption).foregroundStyle(Theme.fgSecondary),
+                        at: CGPoint(x: target.x - 10, y: max(target.y, 10)),
+                        anchor: .trailing,
+                        in: &context, bounds: size
+                    )
+                }
+            }
+
             let dot = Path(ellipseIn: CGRect(x: last.x - 4.5, y: last.y - 4.5, width: 9, height: 9))
             context.fill(dot, with: .color(line))
+            if let currentLabel {
+                // Above and left of the point, clear of the dashed line that leaves it to the right.
+                let above = last.y > 24
+                Self.drawLabel(
+                    Text(currentLabel).font(Theme.Text.callout).foregroundStyle(Theme.fgPrimary),
+                    at: CGPoint(x: last.x - 4, y: above ? last.y - 8 : last.y + 8),
+                    anchor: above ? .bottomTrailing : .topTrailing,
+                    in: &context, bounds: size
+                )
+            }
         }
         .accessibilityHidden(true)
+    }
+
+    /// Draws a value label on a small patch of the card colour, so grid, goal and trend lines stop at its edge
+    /// instead of running through the numbers.
+    private static func drawLabel(
+        _ text: Text,
+        at point: CGPoint,
+        anchor: UnitPoint,
+        in context: inout GraphicsContext,
+        bounds: CGSize
+    ) {
+        let resolved = context.resolve(text)
+        let measured = resolved.measure(in: bounds)
+        let origin = CGPoint(x: point.x - anchor.x * measured.width, y: point.y - anchor.y * measured.height)
+        let frame = CGRect(origin: origin, size: measured)
+        context.fill(
+            RoundedRectangle(cornerRadius: 4, style: .continuous).path(in: frame.insetBy(dx: -4, dy: -1)),
+            with: .color(Theme.surface)
+        )
+        context.draw(resolved, in: frame)
     }
 }
 
@@ -1891,6 +2243,14 @@ enum WorkoutReminders {
 private enum DayPageKind {
     case train(live: Bool, title: String, image: String)
     case rest(title: String)
+}
+
+/// Made-up numbers for Settings → "Test data", so the screens can be looked at full before there is any history.
+enum SampleData {
+    static let storageKey = "showSampleData"
+    static let streak = 5
+    /// Estimated kcal per week, oldest first.
+    static let weeklyCalories: [Double] = [42, 56, 28, 70, 56, 84, 70, 98]
 }
 
 /// The user's choice, in Settings, to feel a tick while scrolling. On unless turned off.

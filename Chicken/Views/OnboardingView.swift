@@ -25,7 +25,9 @@ struct OnboardingView: View {
         self.log = log
         self.onFinish = onFinish
         let unit = UserDefaults.standard.string(forKey: "weightUnit") ?? "kg"
-        let parts = WeightWheels.parts(kg: log.latestWeight?.kg ?? FitnessStats.baselineWeightKg, unit: unit)
+        // A logged weight shows as it is; with none yet, a round starting number (tenths at 0) to scroll from.
+        let parts: (whole: Int, tenth: Int) = log.latestWeight.map { WeightWheels.parts(kg: $0.kg, unit: unit) }
+            ?? (WeightWheels.parts(kg: FitnessStats.baselineWeightKg, unit: unit).whole, 0)
         _weightWhole = State(initialValue: parts.whole)
         _weightTenth = State(initialValue: parts.tenth)
         let savedGoal = UserDefaults.standard.double(forKey: "goalWeightKg")
@@ -129,6 +131,10 @@ struct OnboardingView: View {
     /// the image's height (and, for the animation, the horizontal centre) the chicken itself takes up.
     private static let heroBox: CGFloat = 280
     private static let chickenHeight: CGFloat = 264
+    /// Extra room above and below the weight drums, so the wheel doesn't crowd the title or the button.
+    private static let drumBreathing: CGFloat = 16
+    /// The weight-step chicken's share of the steps 2–3 artboard, eased ~12% so the wide dumbbell poses don't loom.
+    private static let pairedArtShare: CGFloat = 0.873 / 0.88
     /// The first screen has no control under its title, so its chicken stands larger.
     private static let welcomeChickenHeight: CGFloat = 336
 
@@ -229,10 +235,11 @@ struct OnboardingView: View {
 
     private var pickWeight: some View {
         page(title: Text("Your current weight")) {
-            // Same size as the goal step's chicken: the same wide dumbbell pose, shown ~12% smaller.
-            still("ChickenOverheadPress", chickenShare: 0.91 / 0.88, belowFeet: 0.066)
+            // Steps 2 and 3 share one artboard (1280×1014), so the same frame keeps the two chickens at one scale.
+            still("OnboardingWeight", chickenShare: Self.pairedArtShare, belowFeet: 0.009)
         } control: {
             WeightWheels(unit: weightUnit, whole: $weightWhole, tenth: $weightTenth, onUnitChange: switchUnit)
+                .padding(.vertical, Self.drumBreathing)
         }
     }
 
@@ -250,10 +257,10 @@ struct OnboardingView: View {
 
     private var pickGoal: some View {
         page(title: Text("Your \(Text("goal").foregroundStyle(Theme.fgAccent)) weight")) {
-            // This pose is wide (arms and dumbbells out), so it reads larger at the same height; shown ~12% smaller.
-            still("ChickenShoulderPress", chickenShare: 0.873 / 0.88, belowFeet: 0.009)
+            still("OnboardingGoal", chickenShare: Self.pairedArtShare, belowFeet: 0.009)
         } control: {
             WeightWheels(unit: weightUnit, whole: $goalWhole, tenth: $goalTenth)
+                .padding(.vertical, Self.drumBreathing)
         }
     }
 
@@ -262,7 +269,7 @@ struct OnboardingView: View {
     private var pickDays: some View {
         page(title: Text("When do we train?")) {
             // Same size as the steps before it (~12% under the shared height).
-            still("ChickenWingStretch", chickenShare: 0.87 / 0.88, belowFeet: 0.073)
+            still("OnboardingDays", chickenShare: 0.779 / 0.88, belowFeet: 0.108)
         } control: {
             ChickenDayChipRow(
                 items: Self.week,

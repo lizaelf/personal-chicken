@@ -1,0 +1,9 @@
+{
+  "images" : [
+    {
+      "filename" : "OnboardingGoal.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}

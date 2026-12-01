@@ -56,7 +56,8 @@ struct ChickenCloseButton: View {
         Button(action: action) {
             Image(systemName: "xmark")
                 .font(.system(size: iconSize, weight: .semibold))
-                .foregroundStyle(Theme.ink)
+                // Quieter than the content: closing is a way out, not the main action.
+                .foregroundStyle(Theme.fgSecondary)
                 .frame(width: size, height: size)
         }
         .buttonStyle(.plain)
@@ -652,21 +653,19 @@ struct ChickenSheet<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                Capsule()
-                    .fill(Theme.fgSecondary.opacity(0.35))
-                    .frame(width: 36, height: 5)
-                    .padding(.top, Theme.Space.sm)
-                    .accessibilityHidden(true)
-
-                Text(title)
-                    .font(Theme.Text.title2)
-                    .foregroundStyle(Theme.fgPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, Theme.Space.lg)
-                    .padding(.bottom, Theme.Space.xl)
-            }
-            .frame(maxWidth: .infinity)
+            // The title stays centred; the close button sits on its right. The header still drags the sheet down.
+            Text(title)
+                .font(Theme.Text.title2)
+                .foregroundStyle(Theme.fgPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .padding(.horizontal, 44)
+                .overlay(alignment: .trailing) {
+                    ChickenCloseButton(action: onClose)
+                        .offset(x: Theme.Space.sm)
+                }
+                .padding(.top, Theme.Space.xl)
+                .padding(.bottom, Theme.Space.xl)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture()
@@ -741,22 +740,14 @@ struct WeightUnitPicker: View {
     let onSelect: (String) -> Void
 
     var body: some View {
-        HStack(spacing: Theme.Space.sm) {
-            ForEach(["kg", "lb"], id: \.self) { option in
-                ChickenChoiceChip(
-                    title: option,
-                    selected: unit == option,
-                    selectedFill: Theme.coral,
-                    selectedForeground: Theme.surface,
-                    expands: true,
-                    height: ChickenDayChip.height,
-                    spokenTitle: option == "kg" ? "Kilograms" : "Pounds"
-                ) {
-                    onSelect(option)
-                }
-                .frame(width: 72)
-            }
-        }
+        // The day row's chips and slots, so kg and lb are exactly as wide as a weekday.
+        ChickenDayChipRow(
+            items: ["kg", "lb"],
+            title: { $0 },
+            isSelected: { $0 == unit },
+            spokenTitle: { $0 == "kg" ? "Kilograms" : "Pounds" },
+            action: onSelect
+        )
         .sensoryFeedback(.selection, trigger: unit)
     }
 }
