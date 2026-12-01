@@ -72,7 +72,10 @@ struct HomeView: View {
 
     private var shownWeeklyChange: Double? {
         if showSampleData { return currentWeightKg - FitnessStats.baselineLastWeekKg }
-        return log.weeklyWeightChange
+        // Since the previous weigh-in, as Home shows it.
+        let recent = log.weights.suffix(2)
+        guard recent.count == 2, let previous = recent.first, let latest = recent.last else { return nil }
+        return latest.kg - previous.kg
     }
 
     var body: some View {
@@ -167,6 +170,7 @@ struct HomeView: View {
 
                     WeightProgressSheet(
                         values: recentWeightValues,
+                        positions: log.recentWeights().isEmpty ? nil : FitnessStats.datePositions(log.recentWeights().map(\.day)),
                         currentKg: log.latestWeight?.kg ?? currentWeightKg,
                         goalKg: goalWeightKg,
                         unit: weightUnit,
@@ -794,7 +798,12 @@ struct HomeView: View {
             }
 
             if showsTrend && !sparklineValues.isEmpty {
-                WeightSparkline(values: sparklineValues)
+                // By date, ending in the goal like the Statistics chart.
+                WeightSparkline(
+                    values: sparklineValues,
+                    positions: usesSampleWeight ? nil : FitnessStats.datePositions(log.weights.suffix(6).map(\.day)),
+                    goal: goalWeightKg > 0 ? goalWeightKg : nil
+                )
                     .id(sparklineValues)
                     .foregroundStyle(changeColor(shownWeeklyChange ?? 0))
                     .frame(maxWidth: .infinity)
@@ -956,10 +965,16 @@ struct HomeView: View {
                             startLabel: FitnessStats.shortDate(statsWindowStart),
                             // The right edge is only named once it is today; a future date is not known yet.
                             endLabel: statsWindowIsFull ? FitnessStats.chartEndLabel : "",
+                            // The same comparison as on Home.
+                            deltaCaption: usesSampleWeight ? "vs last week" : "vs last weigh-in",
                             // The goal as a dashed line across the chart, named in the key under it.
                             goal: goalWeightKg > 0 ? displayWeight(goalWeightKg) : nil,
                             goalLabel: goalWeightKg > 0 ? "Goal \(String(format: "%.1f", displayWeight(goalWeightKg))) \(weightUnit)" : nil,
-                            positions: usesSampleWeight ? nil : statsWeights.map { $0.position }
+                            positions: usesSampleWeight ? nil : statsWeights.map { $0.position },
+                            pointLabels: usesSampleWeight ? nil : statsWeights.map { entry in
+                                let date = FitnessLog.date(from: entry.day).map(FitnessStats.shortDate) ?? entry.day
+                                return "\(date) · \(formattedWeight(entry.kg))"
+                            }
                         )
                         .id(currentWeightKg)
                         } else {
@@ -1493,7 +1508,8 @@ struct HomeView: View {
             value: "\(Int(thisWeek.rounded()))",
             unit: "kcal this week",
             delta: noWorkouts ? "" : "\(change > 0 ? "+" : change < 0 ? "−" : "")\(abs(change)) kcal",
-            deltaColor: calorieColor(change),
+            // No change is not a loss: the number stays grey; the line keeps the accent.
+            deltaColor: change == 0 ? Theme.fgSecondary : calorieColor(change),
             chartColor: calorieColor(change),
             values: weeks,
             // Starts on the first day there is anything to show; the end is named only once it has been reached.
@@ -1501,6 +1517,11 @@ struct HomeView: View {
             endLabel: windowFull ? "This week" : "",
             // Eight weekly slots, oldest on the left: a first week sits at the left edge, not stretched across.
             positions: weeks.indices.map { Double($0) / 7 },
+            pointLabels: weeks.indices.map { index in
+                let thisWeek = FitnessLog.calendar.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
+                let week = FitnessLog.calendar.date(byAdding: .weekOfYear, value: index - (weeks.count - 1), to: thisWeek) ?? thisWeek
+                return "Week of \(FitnessStats.shortDate(week)) · \(Int(weeks[index].rounded())) kcal"
+            },
             wholeNumberAxis: true
         )
         .accessibilityElement(children: .ignore)
@@ -1525,13 +1546,13 @@ struct HomeView: View {
 
     /// Weigh-ins inside the Statistics window, each with where its day falls across it. The last weigh-in before
     /// the window, if any, is carried in at the left edge so the line starts from what was known then.
-    private var statsWeights: [(kg: Double, position: Double)] {
+    private var statsWeights: [(kg: Double, position: Double, day: String)] {
         let start = statsWindowStart
         let startKey = FitnessLog.key(for: start)
         let inside = log.weights.filter { $0.day >= startKey }.compactMap { entry in
-            FitnessLog.date(from: entry.day).map { (kg: entry.kg, position: FitnessStats.statsPosition(of: $0, start: start)) }
+            FitnessLog.date(from: entry.day).map { (kg: entry.kg, position: FitnessStats.statsPosition(of: $0, start: start), day: entry.day) }
         }
-        let carried = log.weights.last { $0.day < startKey }.map { [(kg: $0.kg, position: 0.0)] } ?? []
+        let carried = log.weights.last { $0.day < startKey }.map { [(kg: $0.kg, position: 0.0, day: $0.day)] } ?? []
         return carried + inside
     }
 
@@ -1762,6 +1783,16 @@ enum FitnessStats {
         return max(today, full)
     }
 
+    /// Where each day falls between the first of them (0) and today (1), so points sit by date, not evenly.
+    static func datePositions(_ days: [String]) -> [Double] {
+        let cal = FitnessLog.calendar
+        let dates = days.compactMap(FitnessLog.date(from:)).map { cal.startOfDay(for: $0) }
+        guard let first = dates.first else { return [] }
+        let whole = cal.startOfDay(for: Date()).timeIntervalSince(first)
+        guard whole > 0 else { return dates.map { _ in 0 } }
+        return dates.map { min(max($0.timeIntervalSince(first) / whole, 0), 1) }
+    }
+
     /// Where a day falls across the Statistics window, 0 at its first day and 1 at its end.
     static func statsPosition(of date: Date, start: Date) -> Double {
         let cal = FitnessLog.calendar
@@ -1851,14 +1882,20 @@ private struct StatsTrendCard: View {
     var positions: [Double]? = nil
     /// Under the chart's right edge; today's date unless the points are weeks.
     var endLabel: String = FitnessStats.chartEndLabel
+    /// What the change is measured against.
+    var deltaCaption = "vs last week"
+    /// One per point, shown when it is tapped.
+    var pointLabels: [String]? = nil
 
-    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.coral, values: [Double], startLabel: String, endLabel: String = FitnessStats.chartEndLabel, positions: [Double]? = nil, wholeNumberAxis: Bool = false) {
-        self.init(title: title, value: value, unit: unit, delta: delta, deltaColor: deltaColor, chartColor: chartColor, values: values.map { Optional($0) }, startLabel: startLabel, endLabel: endLabel, positions: positions)
+    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.coral, values: [Double], startLabel: String, endLabel: String = FitnessStats.chartEndLabel, positions: [Double]? = nil, pointLabels: [String]? = nil, wholeNumberAxis: Bool = false) {
+        self.init(title: title, value: value, unit: unit, delta: delta, deltaColor: deltaColor, chartColor: chartColor, values: values.map { Optional($0) }, startLabel: startLabel, endLabel: endLabel, positions: positions, pointLabels: pointLabels)
         self.wholeNumberAxis = wholeNumberAxis
     }
 
-    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.coral, values: [Double?], startLabel: String, endLabel: String = FitnessStats.chartEndLabel, goal: Double? = nil, goalLabel: String? = nil, positions: [Double]? = nil) {
+    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.coral, values: [Double?], startLabel: String, endLabel: String = FitnessStats.chartEndLabel, deltaCaption: String = "vs last week", goal: Double? = nil, goalLabel: String? = nil, positions: [Double]? = nil, pointLabels: [String]? = nil) {
         self.positions = positions
+        self.deltaCaption = deltaCaption
+        self.pointLabels = pointLabels
         self.endLabel = endLabel
         self.goal = goal
         self.goalLabel = goalLabel
@@ -1913,7 +1950,7 @@ private struct StatsTrendCard: View {
                         Text(delta)
                             .font(Theme.Text.body)
                             .foregroundStyle(deltaColor)
-                        Text("vs last week")
+                        Text(deltaCaption)
                             .font(Theme.Text.body)
                             .foregroundStyle(Theme.fgSecondary)
                     }
@@ -1927,7 +1964,7 @@ private struct StatsTrendCard: View {
                         // A lone weigh-in and its way to the goal are coral, as on Home; a trend keeps its own colour.
                         values: values, line: goalAtEnd && values.compactMap { $0 }.count == 1 ? Theme.coral : chartColor, goal: goal,
                         goalAsPoint: goalAtEnd,
-                        domain: scale, positions: positions
+                        domain: scale, positions: positions, pointLabels: pointLabels
                     )
                         .frame(height: 128)
                         .clipped()
@@ -1980,6 +2017,10 @@ private struct StatsTrendCard: View {
 
 private struct WeightSparkline: View {
     let values: [Double]
+    /// Where each weigh-in falls by date, 0…1; evenly spaced when not given.
+    var positions: [Double]? = nil
+    /// When set, the line ends in a dashed run to a goal ring at the right edge, as on Statistics.
+    var goal: Double? = nil
 
     var body: some View {
         GeometryReader { geo in
@@ -1995,6 +2036,20 @@ private struct WeightSparkline: View {
                 style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
             )
 
+            if let goal, let last = scaled.last {
+                let target = point(for: goal, x: geo.size.width - 6, in: geo.size)
+                Path { path in
+                    path.move(to: last)
+                    path.addLine(to: target)
+                }
+                .stroke(.foreground, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 6]))
+                Circle()
+                    .fill(Theme.surface)
+                    .overlay { Circle().stroke(.foreground, lineWidth: 1.5) }
+                    .frame(width: 8, height: 8)
+                    .position(target)
+            }
+
             if let last = scaled.last {
                 Circle()
                     .fill(.foreground)
@@ -2005,18 +2060,26 @@ private struct WeightSparkline: View {
         .accessibilityHidden(true)
     }
 
+    /// The vertical range: the weights, and the goal when it is drawn.
+    private var range: (mid: Double, span: Double) {
+        let all = values + (goal.map { [$0] } ?? [])
+        let minV = all.min() ?? 0, maxV = all.max() ?? 1
+        return ((maxV + minV) / 2, max(maxV - minV, 0.5))
+    }
+
+    private func point(for value: Double, x: CGFloat, in size: CGSize) -> CGPoint {
+        CGPoint(x: x, y: size.height / 2 - size.height * 0.5 * CGFloat((value - range.mid) / range.span))
+    }
+
     private func points(in size: CGSize) -> [CGPoint] {
-        guard values.count > 1, let minV = values.min(), let maxV = values.max() else { return [] }
-        let span = max(maxV - minV, 0.5)
-        let mid = (maxV + minV) / 2
-        let inset: CGFloat = 4
-        let plotW = size.width - 2 * inset
-        let plotH = size.height * 0.5
+        guard values.count > 1 else { return [] }
+        let inset: CGFloat = 6
+        // Room on the right for the goal ring when there is one.
+        let plotW = (size.width - 2 * inset) * (goal != nil ? 0.85 : 1)
         return values.enumerated().map { index, value in
-            CGPoint(
-                x: inset + plotW * CGFloat(index) / CGFloat(values.count - 1),
-                y: size.height / 2 - plotH * CGFloat((value - mid) / span)
-            )
+            let share = positions.flatMap { index < $0.count ? CGFloat($0[index]) : nil }
+                ?? CGFloat(index) / CGFloat(values.count - 1)
+            return point(for: value, x: inset + plotW * share, in: size)
         }
     }
 }
@@ -2059,6 +2122,8 @@ private struct WeightGoalSparkline: View {
 /// drawn against the goal line.
 private struct WeightProgressSheet: View {
     let values: [Double?]
+    /// Where each weigh-in falls by date, 0…1; evenly spaced when not given.
+    var positions: [Double]? = nil
     let currentKg: Double
     let goalKg: Double
     let unit: String
@@ -2082,7 +2147,9 @@ private struct WeightProgressSheet: View {
         return GeometryReader { proxy in
             let inset: CGFloat = 6
             let plotW = proxy.size.width - 2 * inset
-            let todayX = inset + plotW * CGFloat(max(count - 1, 0)) / CGFloat(max(count, 1))
+            // Matches the chart: by date when known (kept clear of the goal at the edge), else on even steps.
+            let todayX = positions?.last.map { inset + plotW * CGFloat($0) * 0.85 }
+                ?? inset + plotW * CGFloat(max(count - 1, 0)) / CGFloat(max(count, 1))
             ZStack(alignment: .topLeading) {
                 if count > 1 {
                     Text(startLabel)
@@ -2114,7 +2181,8 @@ private struct WeightProgressSheet: View {
                     goalLabel: formatted(goalKg),
                     currentLabel: formatted(currentKg),
                     quietGrid: true,
-                    goalAsPoint: true
+                    goalAsPoint: true,
+                    positions: positions
                 )
                 .frame(height: 140)
                 .clipped()
@@ -2164,14 +2232,18 @@ private struct WeightTrendChart: View {
     var domain: ClosedRange<Double>? = nil
     /// Where each known value sits across the width, 0…1 (by date); evenly spaced when not given.
     var positions: [Double]? = nil
+    /// One label per known value ("Dec 1 · 62.0 kg"); when given, tapping the chart shows the nearest one.
+    var pointLabels: [String]? = nil
+    @State private var selected: Int?
 
     init(values: [Double], line: Color = Theme.coral) {
         self.values = values.map { Optional($0) }
         self.line = line
     }
 
-    init(values: [Double?], line: Color = Theme.coral, goal: Double? = nil, goalLabel: String? = nil, currentLabel: String? = nil, quietGrid: Bool = false, goalAsPoint: Bool = false, domain: ClosedRange<Double>? = nil, positions: [Double]? = nil) {
+    init(values: [Double?], line: Color = Theme.coral, goal: Double? = nil, goalLabel: String? = nil, currentLabel: String? = nil, quietGrid: Bool = false, goalAsPoint: Bool = false, domain: ClosedRange<Double>? = nil, positions: [Double]? = nil, pointLabels: [String]? = nil) {
         self.values = values
+        self.pointLabels = pointLabels
         self.domain = domain
         self.positions = positions
         self.line = line
@@ -2194,8 +2266,6 @@ private struct WeightTrendChart: View {
             let maxV = domain?.upperBound ?? rawMax + pad
             let span = max(maxV - minV, 0.1)
             let goalPoint = goalAsPoint && goal != nil
-            // One more slot on the right for the goal point.
-            let slots = max(known.count - (goalPoint ? 0 : 1), 1)
             // The goal ring (4.5 pt and its stroke) needs a little more room than a dot at the plot's edge.
             let inset: CGFloat = goalPoint ? 6 : 4
             let plotW = size.width - 2 * inset
@@ -2228,14 +2298,9 @@ private struct WeightTrendChart: View {
                 row += 1
             }
 
-            // The newest reading is always today, on the right edge, so a single weigh-in sits there too.
-            let lone = known.count == 1 && !goalPoint
             let plotted: [CGPoint] = known.enumerated().map { index, value in
                 CGPoint(
-                    // With the goal at the right edge, dated points keep clear of it so the dash to the goal never
-                    // stands upright on today's point.
-                    x: positions.flatMap { index < $0.count ? inset + plotW * CGFloat($0[index]) * (goalPoint ? 0.85 : 1) : nil }
-                        ?? (lone ? inset + plotW : inset + plotW * CGFloat(index) / CGFloat(slots)),
+                    x: Self.xPosition(index, count: known.count, width: size.width, positions: positions, goalPoint: goalPoint),
                     y: inset + plotH * (1 - CGFloat((value - minV) / span))
                 )
             }
@@ -2311,8 +2376,56 @@ private struct WeightTrendChart: View {
                     in: &context, bounds: size
                 )
             }
+
+            // The tapped point: a ring around it and its date and value above it.
+            if let selected, selected < points.count, let pointLabels, selected < pointLabels.count {
+                let point = points[selected]
+                let ring = Path(ellipseIn: CGRect(x: point.x - 7, y: point.y - 7, width: 14, height: 14))
+                context.stroke(ring, with: .color(line), lineWidth: 2)
+                let above = point.y > 28
+                Self.drawLabel(
+                    Text(pointLabels[selected]).font(Theme.Text.callout).foregroundStyle(Theme.fgPrimary),
+                    at: CGPoint(x: point.x, y: above ? point.y - 12 : point.y + 12),
+                    anchor: above ? .bottom : .top,
+                    in: &context, bounds: size
+                )
+            }
+        }
+        .overlay {
+            if let pointLabels, !pointLabels.isEmpty {
+                GeometryReader { geo in
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { location in
+                            let count = values.compactMap { $0 }.count
+                            let goalPoint = goalAsPoint && goal != nil
+                            let nearest = (0..<count).min { a, b in
+                                abs(Self.xPosition(a, count: count, width: geo.size.width, positions: positions, goalPoint: goalPoint) - location.x)
+                                    < abs(Self.xPosition(b, count: count, width: geo.size.width, positions: positions, goalPoint: goalPoint) - location.x)
+                            }
+                            selected = nearest == selected ? nil : nearest
+                        }
+                }
+            }
         }
         .accessibilityHidden(true)
+    }
+
+    /// Where the point at `index` of `count` known values sits across a chart `width` wide.
+    static func xPosition(_ index: Int, count: Int, width: CGFloat, positions: [Double]?, goalPoint: Bool) -> CGFloat {
+        // The goal ring (4.5 pt and its stroke) needs a little more room than a dot at the plot's edge.
+        let inset: CGFloat = goalPoint ? 6 : 4
+        let plotW = width - 2 * inset
+        if let positions, index < positions.count {
+            // With the goal at the right edge, dated points keep clear of it so the dash to the goal never stands
+            // upright on today's point.
+            return inset + plotW * CGFloat(positions[index]) * (goalPoint ? 0.85 : 1)
+        }
+        // The newest reading is always today, on the right edge, so a single weigh-in sits there too.
+        if count == 1 && !goalPoint { return inset + plotW }
+        // One more slot on the right for the goal point.
+        let slots = max(count - (goalPoint ? 0 : 1), 1)
+        return inset + plotW * CGFloat(index) / CGFloat(slots)
     }
 
     /// Draws a value label on a small patch of the card colour, so grid, goal and trend lines stop at its edge
