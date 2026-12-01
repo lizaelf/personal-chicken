@@ -149,7 +149,7 @@ struct WeekDayChip: View {
 
     var body: some View {
         let fillInner = isToday
-        HStack(spacing: 9) {
+        HStack(spacing: Theme.Space.sm) {
             Text(label)
                 .font(Theme.Text.chip)
                 .foregroundStyle(fillInner ? Theme.surface : Theme.fgSecondary)
@@ -169,9 +169,9 @@ struct WeekDayChip: View {
                 .lineLimit(1)
                 .fixedSize()
         }
-        .padding(.leading, 4)
-        .padding(.trailing, 20)
-        .padding(.vertical, 4)
+        .padding(.leading, Theme.Space.xs)
+        .padding(.trailing, Theme.Space.lg)
+        .padding(.vertical, Theme.Space.xs)
         .frame(height: 47)
         .fixedSize(horizontal: true, vertical: true)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous))
@@ -215,8 +215,8 @@ struct ChickenChip: View {
                 .font(Theme.Text.callout)
                 .foregroundStyle(Theme.fgPrimary)
         }
-        .padding(.leading, 7)
-        .padding(.trailing, 10)
+        .padding(.leading, Theme.Space.sm)
+        .padding(.trailing, Theme.Space.md)
         .frame(height: 28)
         .overlay {
             RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
@@ -381,7 +381,7 @@ struct SettingsToggleRow: View {
                 .foregroundStyle(Theme.fgPrimary)
         }
         .tint(Theme.coral)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Theme.Space.xl)
         .padding(.vertical, 16)
     }
 }
@@ -405,12 +405,12 @@ struct SettingsValueRow: View {
             }
             if action != nil {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: Theme.Size.iconSm, weight: .semibold))
                     .foregroundStyle(Theme.fgSecondary)
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Theme.Space.xl)
         .padding(.vertical, 16)
         .contentShape(Rectangle())
 
@@ -769,6 +769,10 @@ struct WeightWheels: View {
         _choice = State(initialValue: WeightWheelReadout(whole: whole.wrappedValue, tenth: tenth.wrappedValue))
     }
 
+    static let rowHeight: CGFloat = 40
+    /// Seven whole rows: the chosen value with three full numbers above and below, the outer ones faded.
+    static let drumHeight: CGFloat = rowHeight * 7
+
     /// Whole numbers the drum offers: about 30–200 kg, in either unit.
     static func range(unit: String) -> ClosedRange<Int> {
         unit == "lb" ? 66...441 : 30...200
@@ -794,13 +798,13 @@ struct WeightWheels: View {
             // Balances the unit on the right so the number itself sits on the centre line.
             Color.clear.frame(width: unitWidth, height: 1)
             WeightDrum(values: Array(Self.range(unit: unit)), selection: $whole, choice: choice, part: .whole)
-                .frame(width: 96, height: 220)
+                .frame(width: 96, height: Self.drumHeight)
                 .id(unit)
             Text(".")
                 .font(Theme.Text.pickerMark)
                 .foregroundStyle(Theme.fgPrimary)
             WeightDrum(values: Array(0...9), selection: $tenth, choice: choice, part: .tenth)
-                .frame(width: 56, height: 220)
+                .frame(width: 56, height: Self.drumHeight)
             if let onUnitChange {
                 WeightDrum(
                     values: [0, 1],
@@ -813,7 +817,7 @@ struct WeightWheels: View {
                     choice: choice,
                     part: .unit
                 )
-                .frame(width: unitWidth, height: 220)
+                .frame(width: unitWidth, height: Self.drumHeight)
                 .padding(.leading, 4)
             } else {
                 Text(unit)
@@ -823,6 +827,18 @@ struct WeightWheels: View {
                     .padding(.leading, 4)
             }
         }
+        // The outer rows fade into the page, so the drum has no hard edge.
+        .mask(
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: 0.3),
+                    .init(color: .black, location: 0.7),
+                    .init(color: .clear, location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Weight")
         .accessibilityValue("\(whole).\(tenth) \(unit == "lb" ? "pounds" : "kilograms")")
@@ -895,7 +911,7 @@ private struct WeightDrum: UIViewRepresentable {
 
 private final class DrumColumn: UIScrollView, UIScrollViewDelegate {
     private let values: [Int]
-    private let rowHeight: CGFloat = 44
+    private let rowHeight: CGFloat = WeightWheels.rowHeight
     private var labels: [UILabel] = []
     private var pendingIndex = 0
     private var placed = false

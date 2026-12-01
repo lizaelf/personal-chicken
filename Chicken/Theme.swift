@@ -61,6 +61,8 @@ enum Theme {
         static let display: CGFloat = 84
         static let pickerMark: CGFloat = 40
         static let picker: CGFloat = 34
+        /// The welcome screen's title, a step above the other onboarding titles.
+        static let hero: CGFloat = 38
         static let charm: CGFloat = 32
         static let stat: CGFloat = 30
         static let streak: CGFloat = 26
@@ -87,6 +89,7 @@ enum Theme {
         static let display = Font.heading(size: Size.display, relativeTo: .largeTitle)
         static let pickerMark = Font.heading(size: Size.pickerMark, relativeTo: .largeTitle)
         static let picker = Font.heading(size: Size.picker, relativeTo: .largeTitle)
+        static let hero = Font.heading(size: Size.hero, relativeTo: .largeTitle)
         static let charm = Font.text(size: Size.charm, relativeTo: .title)
         static let stat = Font.heading(size: Size.stat, relativeTo: .title)
         static let streak = Font.heading(size: Size.streak, relativeTo: .title)

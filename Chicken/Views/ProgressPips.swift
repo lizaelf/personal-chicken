@@ -13,7 +13,7 @@ struct ProgressPips: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Theme.Space.sm) {
             ForEach(0..<total, id: \.self) { index in
                 Capsule()
                     .fill(isFilled(index) ? Theme.coral : Color.clear)

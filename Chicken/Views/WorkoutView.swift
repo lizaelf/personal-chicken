@@ -56,7 +56,7 @@ struct WorkoutView: View {
                         session.toggleSounds()
                     } label: {
                         Image(systemName: session.soundsEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                            .font(.system(size: 15 * scale, weight: .semibold))
+                            .font(.system(size: Theme.Size.iconSm * scale, weight: .semibold))
                             .foregroundStyle(Theme.fgPrimary)
                             .frame(width: 40 * scale, height: 40 * scale)
                     }
@@ -70,7 +70,7 @@ struct WorkoutView: View {
                 .padding(.horizontal, gutter)
                 .padding(.top, 8 * scale)
 
-                VStack(spacing: 7 * scale) {
+                VStack(spacing: Theme.Space.sm * scale) {
                     Text("\(session.currentSet)")
                         .font(.heading(size: Theme.Size.display * scale, relativeTo: .largeTitle))
                         .foregroundStyle(Theme.fgPrimary)

@@ -77,10 +77,14 @@ struct OnboardingView: View {
                     goalWeightKg = WeightWheels.kg(whole: goalWhole, tenth: goalTenth, unit: weightUnit)
                     go(to: 3)
                 default:
+                    // The page counter stops here, so the finish is felt directly rather than through `.sensoryFeedback`.
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
                     saveDays()
                     onFinish()
                 }
             }
+            // Keeps the last wheel row clear of the button on shorter phones.
+            .padding(.top, Self.buttonGap)
             .padding(.horizontal, Theme.Space.gutter)
             .padding(.bottom, Theme.Space.lg)
         }
@@ -124,6 +128,14 @@ struct OnboardingView: View {
         .padding(.top, 4)
     }
 
+    /// 4 pt above the 44 pt row of back, progress and skip.
+    static let topBarHeight: CGFloat = 48
+    /// Space from the welcome title down to the bottom of the screen: the title's own gap, the gap above the button,
+    /// the button and the gap under it. The splash uses it to set its greeting where this screen does.
+    static let welcomeTitleBottom: CGFloat = welcomeTitleGap + buttonGap + 56 + Theme.Space.lg
+    static let welcomeTitleGap: CGFloat = Theme.Space.xl + Theme.Space.sm
+    static let buttonGap: CGFloat = Theme.Space.lg + Theme.Space.lg
+
     // MARK: Shared page layout
 
     /// The visible chicken is the same height on every screen, standing on the same line, so the art does not jump
@@ -131,12 +143,11 @@ struct OnboardingView: View {
     /// the image's height (and, for the animation, the horizontal centre) the chicken itself takes up.
     private static let heroBox: CGFloat = 280
     private static let chickenHeight: CGFloat = 264
-    /// Extra room above and below the weight drums, so the wheel doesn't crowd the title or the button.
-    private static let drumBreathing: CGFloat = 16
+    /// Extra room above and below the weight drums; none now that the drums are 264 pt, so the whole wheel fits above the button.
+    private static let drumBreathing: CGFloat = 0
     /// The weight-step chicken's share of the steps 2–3 artboard, eased ~12% so the wide dumbbell poses don't loom.
     private static let pairedArtShare: CGFloat = 0.873 / 0.88
     /// The first screen has no control under its title, so its chicken stands larger.
-    private static let welcomeChickenHeight: CGFloat = 336
 
     private func page<Hero: View, Control: View>(
         eyebrow: String? = nil,
@@ -152,14 +163,14 @@ struct OnboardingView: View {
                     .accessibilityHidden(true)
 
                 titleBlock(eyebrow: eyebrow, title: title)
-                    .padding(.top, 28)
+                    .padding(.top, 12)
 
                 control()
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
+                    .padding(.top, Theme.Space.lg)
             }
             .padding(.horizontal, Theme.Space.gutter)
-            .padding(.top, Theme.Space.lg)
+            .padding(.top, Theme.Space.xs)
             .padding(.bottom, Theme.Space.lg)
         }
     }
@@ -177,7 +188,7 @@ struct OnboardingView: View {
                     VStack(spacing: -4) {
                         ForEach(lines, id: \.self) { Text($0) }
                     }
-                    .font(.heading(size: Theme.Size.picker + 4, relativeTo: .largeTitle))
+                    .font(Theme.Text.hero)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(title)
                 } else {
@@ -209,13 +220,7 @@ struct OnboardingView: View {
     /// The chicken stands where it does on every step; the greeting sits low, just above the button.
     private var howItWorks: some View {
         VStack(spacing: 0) {
-            // The animation's chicken fills 96% of its frame's height and sits right of centre (64% across).
-            let height = Self.welcomeChickenHeight / 0.96
-            ChickenMediaView(media: .video("SequenceAbs"), isPlaying: !reduceMotion)
-                .frame(width: height * 935 / 1071, height: height)
-                .offset(x: -height * 935 / 1071 * 0.14, y: height * 0.019)
-                .frame(maxWidth: .infinity, minHeight: Self.welcomeChickenHeight + 16, maxHeight: Self.welcomeChickenHeight + 16, alignment: .bottom)
-                .accessibilityHidden(true)
+            WelcomeChicken(isPlaying: !reduceMotion)
 
             Spacer(minLength: Theme.Space.lg)
             titleBlock(
@@ -224,11 +229,11 @@ struct OnboardingView: View {
                 title: Text("Short workouts\nat home"),
                 lines: ["Short workouts", "at home"]
             )
-                .padding(.bottom, Theme.Space.xl + Theme.Space.xl)
+                .padding(.bottom, Self.welcomeTitleGap)
         }
         .padding(.horizontal, Theme.Space.gutter)
         // Lower than the other steps' heroes, so the chicken stands closer to its greeting.
-        .padding(.top, Theme.Space.lg + 48)
+        .padding(.top, WelcomeChicken.topInset - Self.topBarHeight)
     }
 
     // MARK: Screen 2: current weight
@@ -335,4 +340,24 @@ struct OnboardingView: View {
 #Preview {
     OnboardingView(log: FitnessLog(), onFinish: {})
         .background { PaperBackground() }
+}
+
+/// The chicken of the first onboarding screen. The splash draws the same view at the same spot, so the launch hands
+/// over to onboarding without the chicken moving.
+struct WelcomeChicken: View {
+    var isPlaying = true
+
+    static let height: CGFloat = 336
+    /// From the top of the safe area to the top of the chicken's frame: the onboarding top bar plus the screen's own gap.
+    static let topInset: CGFloat = OnboardingView.topBarHeight + Theme.Space.lg + 48
+
+    var body: some View {
+        // The animation's chicken fills 96% of its frame's height and sits right of centre (64% across).
+        let height = Self.height / 0.96
+        ChickenMediaView(media: .video("SequenceAbs"), isPlaying: isPlaying)
+            .frame(width: height * 935 / 1071, height: height)
+            .offset(x: -height * 935 / 1071 * 0.14, y: height * 0.019)
+            .frame(maxWidth: .infinity, minHeight: Self.height + 16, maxHeight: Self.height + 16, alignment: .bottom)
+            .accessibilityHidden(true)
+    }
 }

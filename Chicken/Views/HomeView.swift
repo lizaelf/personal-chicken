@@ -215,7 +215,7 @@ struct HomeView: View {
     private func dayStrip(width: CGFloat, proxy: ScrollViewProxy) -> some View {
         let scroller = ScrollView(.horizontal, showsIndicators: false) {
             // Not lazy: a lazy stack guesses the width of days it hasn't drawn, so the jump to today landed a few days off.
-            HStack(spacing: 9) {
+            HStack(spacing: Theme.Space.sm) {
                 ForEach(homeDays) { day in
                     Group {
                         if day.id == selectedDay, let copy = dayCopy(for: day) {
@@ -609,12 +609,12 @@ struct HomeView: View {
     private func workoutCard(width: CGFloat, title: String, live: Bool, image: String) -> some View {
         let wing = title == "Wing press"
         return VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: Theme.Space.md) {
                 Text(title)
                     .font(Theme.Text.title)
                     .foregroundStyle(Theme.fgPrimary)
 
-                HStack(spacing: 6) {
+                HStack(spacing: Theme.Space.sm) {
                     ChickenChip(title: wing ? "18 min" : WorkoutCatalog.durationLabel, icon: "IconTime")
                     if wing {
                         ChickenChip(title: "Dumbbells", icon: "IconDumbbells")
@@ -624,8 +624,8 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(.top, 24)
-            .padding(.horizontal, 24)
+            .padding(.top, Theme.Space.xl)
+            .padding(.horizontal, Theme.Space.xl)
 
             Group {
                 if !wing {
@@ -652,7 +652,7 @@ struct HomeView: View {
                     startWorkout()
                 }
             )
-            .padding(24)
+            .padding(Theme.Space.xl)
         }
         .frame(width: width)
         .frame(maxHeight: .infinity)
@@ -684,8 +684,8 @@ struct HomeView: View {
             Text(title)
                 .font(Theme.Text.title)
                 .foregroundStyle(Theme.fgPrimary)
-                .padding(.top, 24)
-                .padding(.horizontal, 24)
+                .padding(.top, Theme.Space.xl)
+                .padding(.horizontal, Theme.Space.xl)
                 .accessibilityAddTraits(.isHeader)
         }
     }
@@ -718,7 +718,7 @@ struct HomeView: View {
             .frame(minHeight: 55, alignment: .center)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(24)
+        .padding(Theme.Space.xl)
         .background(
             Theme.surface,
             in: RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous)
@@ -730,19 +730,26 @@ struct HomeView: View {
 
     private func weightFilled(_ kg: Double, showsTrend: Bool = true) -> some View {
         HStack(alignment: .bottom, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+            // Title and number set like the Statistics cards: Gaegu headline, then the number with its unit in grey.
+            VStack(alignment: .leading, spacing: 4) {
                 Text("My weight")
-                    .font(Theme.Text.callout)
-                    .foregroundStyle(Theme.fgSecondary)
-                    .lineLimit(1)
-                    .fixedSize()
-                Text(formattedWeight(kg))
-                    .font(Theme.Text.title2)
+                    .font(Theme.Text.headline)
                     .foregroundStyle(Theme.fgPrimary)
                     .lineLimit(1)
                     .fixedSize()
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: kg)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(String(format: "%.1f", displayWeight(kg)))
+                        .font(Theme.Text.stat)
+                        .foregroundStyle(Theme.fgPrimary)
+                        .contentTransition(.numericText())
+                        .animation(.snappy, value: kg)
+                    Text(weightUnit)
+                        .font(Theme.Text.body)
+                        .foregroundStyle(Theme.fgSecondary)
+                }
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityElement(children: .combine)
             }
 
             if showsTrend, let change = shownWeeklyChange {
@@ -785,8 +792,8 @@ struct HomeView: View {
     private var weightEmpty: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("My weight")
-                .font(Theme.Text.callout)
-                .foregroundStyle(Theme.fgSecondary)
+                .font(Theme.Text.headline)
+                .foregroundStyle(Theme.fgPrimary)
             Text(
                 selectedHomeDay?.isPast == true ? "No weigh-in that day."
                     : selectedHomeDay?.isToday != false ? "Add your first weigh-in."
@@ -852,7 +859,7 @@ struct HomeView: View {
                     .minimumScaleFactor(0.72)
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: Theme.Space.sm) {
                         ChickenChip(title: item.duration, icon: "IconTime")
                         ForEach(item.equipment) { gear in
                             ChickenChip(title: gear.title, icon: gear.icon)
@@ -860,8 +867,8 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(.top, 24)
-            .padding(.horizontal, 24)
+            .padding(.top, Theme.Space.xl)
+            .padding(.horizontal, Theme.Space.xl)
 
             Group {
                 if let video = item.video {
@@ -881,8 +888,8 @@ struct HomeView: View {
             ChickenPrimaryButton(title: "Open workout") {
                 startWorkout(move: item.move)
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
+            .padding(.horizontal, Theme.Space.xl)
+            .padding(.bottom, Theme.Space.xl)
         }
         .frame(width: width)
         .frame(maxHeight: .infinity)
@@ -961,7 +968,7 @@ struct HomeView: View {
                     .id(index == 0 ? "statsStreak" : "statsMonth\(month.id)")
             }
         }
-        .padding(24)
+        .padding(Theme.Space.xl)
         .background { RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous).fill(Theme.surface).chickenShadow() }
     }
 
@@ -1002,7 +1009,7 @@ struct HomeView: View {
             if let day = cell.day {
                 if cell.workedOut {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.system(size: Theme.Size.iconSm, weight: .bold))
                         .foregroundStyle(Theme.coral)
                         .accessibilityHidden(true)
                 } else if cell.plannedTraining {
@@ -1108,7 +1115,7 @@ struct HomeView: View {
     private func noteRow(_ note: AppNote) -> some View {
         let unread = unreadNoteIDs.contains(note.id)
         return HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Theme.Space.sm) {
                 Text(note.title)
                     .font(Theme.Text.row)
                     .foregroundStyle(Theme.fgPrimary)
@@ -1133,9 +1140,9 @@ struct HomeView: View {
             Circle()
                 .fill(unread ? Theme.coral : Color.clear)
                 .frame(width: 8, height: 8)
-                .padding(.top, 6)
+                .padding(.top, Theme.Space.sm)
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Theme.Space.xl)
         .padding(.vertical, 16)
         .contentShape(Rectangle())
         .onTapGesture {
@@ -1170,7 +1177,7 @@ struct HomeView: View {
                             )
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, Theme.Space.xl)
                         .padding(.vertical, 16)
                     }
 
@@ -1182,7 +1189,7 @@ struct HomeView: View {
                             WeightUnitPicker(unit: weightUnit) { weightUnit = $0 }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, Theme.Space.xl)
                         .padding(.vertical, 16)
                     }
 
@@ -1240,7 +1247,7 @@ struct HomeView: View {
     }
 
     private var headerTrailing: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Theme.Space.sm) {
             streakButton
             profileButton
         }
@@ -1263,8 +1270,8 @@ struct HomeView: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
-            .padding(.leading, 12)
-            .padding(.trailing, 20)
+            .padding(.leading, Theme.Space.md)
+            .padding(.trailing, Theme.Space.lg)
             .frame(height: 40)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
             .chickenShadow()
@@ -1298,7 +1305,11 @@ struct HomeView: View {
     }
 
     private var sparklineValues: [Double] {
-        if !usesSampleWeight { return log.weights.count >= 2 ? log.weights.suffix(6).map(\.kg) : [] }
+        if !usesSampleWeight {
+            // One weigh-in still draws: a level line ending at it.
+            if log.weights.count == 1, let only = log.weights.first { return [only.kg, only.kg] }
+            return log.weights.count >= 2 ? log.weights.suffix(6).map(\.kg) : []
+        }
         return Array((FitnessStats.baselineTrend.dropLast() + [currentWeightKg]).suffix(6))
     }
 
@@ -1323,14 +1334,14 @@ struct HomeView: View {
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: Theme.Size.iconSm, weight: .semibold))
                     .foregroundStyle(Theme.fgSecondary)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, Theme.Space.sm)
                     .accessibilityHidden(true)
             }
-            .padding(.top, 20)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
+            .padding(.top, Theme.Space.xl)
+            .padding(.horizontal, Theme.Space.xl)
+            .padding(.bottom, Theme.Space.xl)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous).fill(Theme.surface).chickenShadow() }
             .contentShape(Rectangle())
@@ -1384,7 +1395,7 @@ struct HomeView: View {
             // Says the card opens the goal picker, level with the title in the top corner.
             .overlay(alignment: .topTrailing) {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: Theme.Size.iconSm, weight: .semibold))
                     .foregroundStyle(Theme.fgSecondary)
                     .frame(height: 24)
                     .accessibilityHidden(true)
@@ -1406,9 +1417,9 @@ struct HomeView: View {
                 .padding(.top, 16)
             }
             }
-            .padding(.top, 20)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
+            .padding(.top, Theme.Space.xl)
+            .padding(.horizontal, Theme.Space.xl)
+            .padding(.bottom, Theme.Space.xl)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous).fill(Theme.surface).chickenShadow() }
             .contentShape(Rectangle())
@@ -1812,7 +1823,7 @@ private struct StatsTrendCard: View {
                 .padding(.bottom, 4)
             }
 
-            HStack(alignment: .top, spacing: 6) {
+            HStack(alignment: .top, spacing: Theme.Space.sm) {
                 VStack(spacing: 8) {
                     WeightTrendChart(values: values, line: chartColor, goal: goal, domain: scale, positions: positions)
                         .frame(height: 128)
@@ -1849,9 +1860,9 @@ private struct StatsTrendCard: View {
                 .frame(height: 128)
             }
         }
-        .padding(.top, 20)
-        .padding(.horizontal, 24)
-        .padding(.bottom, 24)
+        .padding(.top, Theme.Space.xl)
+        .padding(.horizontal, Theme.Space.xl)
+        .padding(.bottom, Theme.Space.xl)
         .background { RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous).fill(Theme.surface).chickenShadow() }
     }
 }
@@ -2067,13 +2078,15 @@ private struct WeightTrendChart: View {
 
             // The newest reading is always today, on the right edge, so a single weigh-in sits there too.
             let lone = known.count == 1 && !goalPoint
-            let points: [CGPoint] = known.enumerated().map { index, value in
+            let plotted: [CGPoint] = known.enumerated().map { index, value in
                 CGPoint(
                     x: positions.flatMap { index < $0.count ? inset + plotW * CGFloat($0[index]) : nil }
                         ?? (lone ? inset + plotW : inset + plotW * CGFloat(index) / CGFloat(slots)),
                     y: inset + plotH * (1 - CGFloat((value - minV) / span))
                 )
             }
+            // A single weigh-in reads as a level line across the chart, ending in today's point.
+            let points = lone ? [CGPoint(x: inset, y: plotted[0].y)] + plotted : plotted
             if let goal, !goalPoint {
                 let goalY = inset + plotH * (1 - CGFloat((goal - minV) / span))
                 var goalLine = Path()

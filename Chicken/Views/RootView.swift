@@ -138,12 +138,29 @@ private struct SplashView: View {
     @State private var popped = false
 
     var body: some View {
-        VStack(spacing: 20) {
-            ChickenMediaView(media: .video("SequenceAbs"), isPlaying: true)
-                .frame(width: 288, height: 336)
-                .offset(x: -34)
+        // Same size and spot as the first onboarding screen, so the chicken stays put when the splash fades.
+        VStack(spacing: 0) {
+            WelcomeChicken()
                 .scaleEffect(popped ? 1 : 0.86)
+                .padding(.top, WelcomeChicken.topInset)
+            Spacer(minLength: Theme.Space.lg)
+            // The greeting sits where onboarding's does; the title under it is laid out but hidden, so the line lands at the same height.
+            VStack(spacing: Theme.Space.sm) {
+                Text("Hi, I’m Coco!")
+                    .font(Theme.Text.title3)
+                    .foregroundStyle(Theme.coral)
+                VStack(spacing: -4) {
+                    Text("Short workouts")
+                    Text("at home")
+                }
+                .font(Theme.Text.hero)
+                .hidden()
+            }
+            .multilineTextAlignment(.center)
+            .padding(.bottom, OnboardingView.welcomeTitleBottom)
         }
+        .padding(.horizontal, Theme.Space.gutter)
+        .frame(maxWidth: 480)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { PaperBackground() }
         .onAppear {
