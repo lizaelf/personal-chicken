@@ -60,14 +60,16 @@ struct RootView: View {
                         session.restart()
                     }
                 })
+                // Fades out in place while home slides in from the left; sliding it left too made both screens
+                // travel the same way, so home looked like it was pushing the chicken off.
                 .transition(.asymmetric(
                     insertion: .move(edge: .trailing).combined(with: .opacity),
-                    removal: .move(edge: .leading).combined(with: .opacity)
+                    removal: .opacity
                 ))
             }
 
             if showSplash {
-                SplashView()
+                SplashView(beforeOnboarding: !onboardingDone)
                     .transition(.opacity)
                     .zIndex(10)
             }
@@ -135,16 +137,31 @@ private struct HomeBar: View {
 }
 
 private struct SplashView: View {
+    /// First launch: the chicken takes the welcome screen's spot instead of the centre.
+    var beforeOnboarding = false
     @State private var popped = false
 
     var body: some View {
-        VStack(spacing: 20) {
-            ChickenMediaView(media: .video("SequenceAbs"), isPlaying: true)
-                .frame(width: 288, height: 336)
-                .offset(x: -34)
-                .scaleEffect(popped ? 1 : 0.86)
+        Group {
+            if beforeOnboarding {
+                // On the very first launch the chicken already stands where the welcome screen puts it, so the splash
+                // fades into onboarding without the chicken moving.
+                WelcomeChicken()
+                    .scaleEffect(popped ? 1 : 0.86)
+                    .padding(.top, WelcomeChicken.topInset)
+                    .padding(.horizontal, Theme.Space.gutter)
+                    .frame(maxWidth: 480)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else {
+                VStack(spacing: 20) {
+                    ChickenMediaView(media: .video("SequenceAbs"), isPlaying: true)
+                        .frame(width: 288, height: 336)
+                        .offset(x: -34)
+                        .scaleEffect(popped ? 1 : 0.86)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { PaperBackground() }
         .onAppear {
             withAnimation(.spring(duration: 0.7, bounce: 0.18)) {

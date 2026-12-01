@@ -34,7 +34,8 @@ struct CompletionView: View {
                         onRestart()
                     }
                 }
-                .padding(.top, 52 * scale)
+                // Level with the workout screen's close button, so the X doesn't jump down when the workout ends.
+                .padding(.top, 8 * scale)
                 .padding(.horizontal, 16 * scale)
             }
             .frame(width: geo.size.width, height: geo.size.height)

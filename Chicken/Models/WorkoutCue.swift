@@ -40,8 +40,14 @@ enum WorkoutCue {
         player = try? AVAudioPlayer(contentsOf: url)
         player?.volume = 1
         player?.play()
-        let wait = max(player?.duration ?? 0.8, 0.4) + 0.15
-        try? await Task.sleep(for: .seconds(wait))
+        // Waits for the name to actually finish rather than trusting the file's reported length, which for a
+        // compressed clip can come up short and let the first count cut a long name off.
+        let started = Date()
+        try? await Task.sleep(for: .milliseconds(300))
+        while let current = player, current.isPlaying, Date().timeIntervalSince(started) < 5 {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        try? await Task.sleep(for: .milliseconds(250))
     }
 
     private static func play(resource: String, subdirectory: String, volume: Float = 1) {

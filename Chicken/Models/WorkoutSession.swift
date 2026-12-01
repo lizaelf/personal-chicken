@@ -27,6 +27,7 @@ final class WorkoutSession {
     var phase: Phase = .home
     private var ticker: Timer?
     private var lastRepBucket = -1
+    private var announcementID = UUID()
     private let startElapsed: TimeInterval = 0
     private var repInterval: TimeInterval { currentMove.repInterval }
     private static let soundsKey = "soundsEnabled"
@@ -129,12 +130,17 @@ final class WorkoutSession {
     }
 
     private func introduceCurrentMove() async {
+        // Only the latest announcement may start the count: an earlier one still waiting on its name would otherwise
+        // start the rep count a second time ("twenty… twenty").
+        let id = UUID()
+        announcementID = id
         isAnnouncing = true
         if soundsEnabled {
             await WorkoutCue.speakName(currentMove.name)
         } else {
             try? await Task.sleep(for: .milliseconds(350))
         }
+        guard announcementID == id else { return }
         guard phase == .workout else {
             isAnnouncing = false
             return
