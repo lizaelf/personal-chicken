@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,8 +68,6 @@ import com.personal.chicken.workout.WorkoutCue
 import com.personal.chicken.workout.WorkoutSession
 import kotlinx.coroutines.delay
 
-private val charmInk = Color(0xFF3C2117)
-private val bgMuted = Color(0xFFF0E4D8)
 
 /** The paper behind the countdown, the workout and the finish: rice paper whose flecks come and go. */
 @Composable
@@ -79,9 +78,13 @@ fun BoilingPaperBackground() {
     }
 }
 
-/** The opening screen: the chicken pops in, says "Coco" and the home screen fades in after two seconds. */
+/**
+ * The opening screen: the chicken pops in, says "Coco" and the next screen fades in after two seconds. On the first
+ * launch ([beforeOnboarding]) the chicken already stands where the welcome screen puts it, so the splash fades into
+ * onboarding without the chicken moving.
+ */
 @Composable
-fun SplashScreen(prefs: AppPrefs, cue: WorkoutCue, onDone: () -> Unit) {
+fun SplashScreen(prefs: AppPrefs, cue: WorkoutCue, beforeOnboarding: Boolean, onDone: () -> Unit) {
     var popped by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (popped) 1f else 0.86f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow), label = "pop")
     val haptics = LocalHapticFeedback.current
@@ -95,15 +98,21 @@ fun SplashScreen(prefs: AppPrefs, cue: WorkoutCue, onDone: () -> Unit) {
         haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
         onDone()
     }
-    Box(Modifier.fillMaxSize().semantics { contentDescription = "Fit Coco" }, contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().semantics { contentDescription = "Fit Coco" }, contentAlignment = if (beforeOnboarding) Alignment.TopCenter else Alignment.Center) {
         PaperBackground()
-        ChickenFrames(
-            name = "SequenceAbs",
-            fps = 10f,
-            loopPause = 0.5f,
-            placeholder = R.drawable.chicken_abs,
-            modifier = Modifier.size(288.dp, 336.dp).offset((-34).dp, 0.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-        )
+        if (beforeOnboarding) {
+            Box(Modifier.widthIn(max = 480.dp).statusBarsPadding().padding(top = WELCOME_TOP_INSET).padding(horizontal = ChickenSpace.gutter)) {
+                WelcomeChicken(scale = scale)
+            }
+        } else {
+            ChickenFrames(
+                name = "SequenceAbs",
+                fps = 10f,
+                loopPause = 0.5f,
+                placeholder = R.drawable.chicken_abs,
+                modifier = Modifier.size(288.dp, 336.dp).offset((-34).dp, 0.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+            )
+        }
     }
 }
 
@@ -128,7 +137,7 @@ fun CountdownScreen(session: WorkoutSession, prefs: AppPrefs, cue: WorkoutCue) {
             },
             label = "count",
         ) { n ->
-            HeadingLabel("$n", ChickenSize.countdown, ChickenColors.ink)
+            HeadingLabel("$n", ChickenSize.countdown, ChickenColors.fgPrimary)
         }
     }
 }
@@ -147,10 +156,10 @@ fun WorkoutScreen(session: WorkoutSession, prefs: AppPrefs) {
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(s(16f)),
             ) {
-                IconButtonBox(s(40f), "Close", { session.restart() }) { CloseGlyph(s(13f)) }
+                ChickenCloseButton(s(40f), s(13f)) { session.restart() }
                 if (session.moves.size > 1) {
                     Column(Modifier.weight(1f).padding(bottom = s(16f)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(s(8f))) {
-                        BodyLabel("${session.currentIndex + 1}/${session.moves.size}", (ChickenSize.callout.value * scale).sp, ChickenColors.ink)
+                        BodyLabel("${session.currentIndex + 1}/${session.moves.size}", (ChickenSize.callout.value * scale).sp, ChickenColors.fgPrimary)
                         Row(horizontalArrangement = Arrangement.spacedBy(s(8f))) {
                             repeat(session.moves.size) { index ->
                                 val shape = RoundedCornerShape(50)
@@ -173,16 +182,16 @@ fun WorkoutScreen(session: WorkoutSession, prefs: AppPrefs) {
                 }
             }
 
-            Column(Modifier.fillMaxWidth().padding(top = s(49f)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(s(7f))) {
+            Column(Modifier.fillMaxWidth().padding(top = s(49f)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(s(8f))) {
                 AnimatedContent(targetState = session.currentSet, transitionSpec = { fadeIn(tween(150)).togetherWith(fadeOut(tween(150))) }, label = "set") { set ->
-                    HeadingLabel("$set", (ChickenSize.display.value * scale).sp, ChickenColors.ink, Modifier.semantics { contentDescription = "Sets remaining $set" })
+                    HeadingLabel("$set", (ChickenSize.display.value * scale).sp, ChickenColors.fgPrimary, Modifier.semantics { contentDescription = "Sets remaining $set" })
                 }
                 AnimatedContent(
                     targetState = session.currentMove,
                     transitionSpec = { (slideInHorizontally { it } + fadeIn()).togetherWith(slideOutHorizontally { -it } + fadeOut()) },
                     label = "name",
                 ) { move ->
-                    HeadingLabel(move.name, (ChickenSize.title3.value * scale).sp, Color.Black.copy(alpha = 0.4f), Modifier.fillMaxWidth().padding(horizontal = s(24f)), align = TextAlign.Center)
+                    HeadingLabel(move.name, (ChickenSize.title3.value * scale).sp, ChickenColors.fgSecondary, Modifier.fillMaxWidth().padding(horizontal = s(24f)), align = TextAlign.Center)
                 }
             }
 
@@ -235,24 +244,24 @@ private fun WorkoutControls(
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((40 * scale).dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         val small = RoundedCornerShape((16 * scale).dp)
         Box(
-            Modifier.size(side).chickenShadow(small).background(if (canGoBack) Color.White else bgMuted, small)
+            Modifier.size(side).chickenShadow(small).background(if (canGoBack) ChickenColors.surface else ChickenColors.bgMuted, small)
                 .then(if (canGoBack) Modifier.plainClickable(onClick = onPrevious) else Modifier)
                 .semantics { contentDescription = "Previous" },
             contentAlignment = Alignment.Center,
-        ) { ArrowGlyph((26 * scale).dp, pointsRight = false, color = if (canGoBack) ChickenColors.ink else ChickenColors.fgRest) }
+        ) { ArrowGlyph((26 * scale).dp, pointsRight = false, color = if (canGoBack) ChickenColors.fgPrimary else ChickenColors.fgRest) }
         val big = RoundedCornerShape((20 * scale).dp)
         Box(
-            Modifier.size(pause).chickenShadow(big).background(Color.White, big).plainClickable(onClick = onTogglePause)
+            Modifier.size(pause).chickenShadow(big).background(ChickenColors.surface, big).plainClickable(onClick = onTogglePause)
                 .semantics { contentDescription = if (isPaused) "Resume" else "Pause" },
             contentAlignment = Alignment.Center,
         ) {
             Image(painterResource(if (isPaused) R.drawable.icon_play else R.drawable.icon_pause), null, modifier = Modifier.size((40 * scale).dp))
         }
         Box(
-            Modifier.size(side).chickenShadow(small).background(Color.White, small).plainClickable(onClick = onNext)
+            Modifier.size(side).chickenShadow(small).background(ChickenColors.surface, small).plainClickable(onClick = onNext)
                 .semantics { contentDescription = "Next" },
             contentAlignment = Alignment.Center,
-        ) { ArrowGlyph((26 * scale).dp, pointsRight = true, color = ChickenColors.ink) }
+        ) { ArrowGlyph((26 * scale).dp, pointsRight = true, color = ChickenColors.fgPrimary) }
     }
 }
 
@@ -279,14 +288,15 @@ fun CompletionScreen(onRestart: () -> Unit) {
         )
         Text(
             headingText("I’ll charm you\ninto coming back!"),
-            color = charmInk,
+            color = ChickenColors.fgPrimary,
             fontSize = (32 * scale).sp,
             lineHeight = (32 * scale * 1.2f).sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = (116 * scale).dp),
         )
-        Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = (24 * scale).dp, end = 16.dp)) {
-            IconButtonBox((56 * scale).dp, "Close", { haptics.performHapticFeedback(HapticFeedbackType.Confirm); onRestart() }) { CloseGlyph((16 * scale).dp) }
+        // Level with the workout screen's close button, so the X doesn't jump down when the workout ends.
+        Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = (8 * scale).dp, end = (16 * scale).dp)) {
+            ChickenCloseButton((56 * scale).dp, (16 * scale).dp) { haptics.performHapticFeedback(HapticFeedbackType.Confirm); onRestart() }
         }
     }
 }
@@ -298,7 +308,7 @@ private fun IconButtonBox(size: Dp, label: String, onClick: () -> Unit, content:
 
 /** A drawn ✕, as SF Symbols' xmark. */
 @Composable
-fun CloseGlyph(size: Dp, color: Color = ChickenColors.ink) {
+fun CloseGlyph(size: Dp, color: Color = ChickenColors.fgPrimary) {
     Canvas(Modifier.size(size)) {
         val w = 2.dp.toPx()
         drawLine(color, Offset(0f, 0f), Offset(this.size.width, this.size.height), w, StrokeCap.Round)
@@ -326,7 +336,7 @@ private fun ArrowGlyph(size: Dp, pointsRight: Boolean, color: Color) {
 /** A drawn speaker, with sound waves when on and a slash when muted. */
 @Composable
 private fun SpeakerGlyph(size: Dp, on: Boolean) {
-    val color = ChickenColors.ink
+    val color = ChickenColors.fgPrimary
     Canvas(Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height

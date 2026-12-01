@@ -28,7 +28,17 @@ data class Move(
 )
 
 object WorkoutCatalog {
-    val abs = Move(1, "ABS", 20 * 5f, 5f, "Sequence01", 9f, scale = 1.14f, nudgeX = -14f)
+    /** Named after what its moves train, so the card promises what the workout delivers. */
+    const val TITLE = "Abs & Shoulders"
+
+    /** How long the whole workout takes, as a chip shows it. */
+    val durationLabel: String get() = durationLabel(moves.sumOf { it.durationSec.toDouble() })
+
+    /** "40 sec" under a minute, otherwise whole minutes rounded up so the promise is never short. */
+    fun durationLabel(seconds: Double): String =
+        if (seconds < 60) "${seconds.toInt()} sec" else "${kotlin.math.ceil(seconds / 60).toInt()} min"
+
+    val abs = Move(1, "Abs", 20 * 5f, 5f, "Sequence01", 9f, scale = 1.14f, nudgeX = -14f)
     val shoulderPress = Move(2, "Dumbbell shoulder press", 20 * 2f, 2f, "Sequence04", 3f, scale = 1.22f, nudgeX = -6f)
     val moves = listOf(abs, shoulderPress)
 }
@@ -53,6 +63,7 @@ class WorkoutSession(private val prefs: AppPrefs, private val cue: WorkoutCue, p
     private var ticker: Job? = null
     private var intro: Job? = null
     private var lastRepBucket = -1
+    private var announcementId = 0
 
     val currentMove: Move get() = moves[currentIndex]
     val completedPipCount: Int get() = currentIndex + 1
@@ -132,9 +143,13 @@ class WorkoutSession(private val prefs: AppPrefs, private val cue: WorkoutCue, p
     /** Says the move's name, then starts the clock and the set count. */
     private fun introduceCurrentMove() {
         intro?.cancel()
+        // Only the latest announcement may start the count: an earlier one still waiting on its name would otherwise
+        // start the rep count a second time ("twenty… twenty").
+        val id = ++announcementId
         intro = scope.launch {
             isAnnouncing = true
             if (prefs.soundsEnabled) cue.speakName(currentMove.name) else delay(350)
+            if (announcementId != id) return@launch
             if (phase != Phase.Workout) {
                 isAnnouncing = false
                 return@launch
@@ -186,19 +201,29 @@ class WorkoutCue(private val context: Context) {
         player = null
     }
 
-    fun speakSet(number: Int) = play("sounds/sets/$number.m4a")
-    fun speakDone() = play("sounds/names/done.mp3")
-    fun speakCoco() = play("sounds/names/coco.wav", volume = 0.5f)
+    fun speakSet(number: Int) { play("sounds/sets/$number.m4a") }
+    fun speakDone() { play("sounds/names/done.mp3") }
+    fun speakCoco() { play("sounds/names/coco.wav", volume = 0.5f) }
 
-    /** Says a move's name and returns once it has been said. */
+    /**
+     * Says a move's name and returns once it has actually finished playing, rather than trusting the file's reported
+     * length, which for a compressed clip can come up short and let the first count cut a long name off.
+     */
     suspend fun speakName(name: String) {
         val slug = name.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.joinToString("-")
-        val duration = play("sounds/names/$slug.mp3")
-        delay(max(duration ?: 800, 400).toLong() + 150)
+        val started = System.currentTimeMillis()
+        val clip = play("sounds/names/$slug.mp3")
+        delay(300)
+        if (clip != null) {
+            while (player === clip && runCatching { clip.isPlaying }.getOrDefault(false) && System.currentTimeMillis() - started < 5000) {
+                delay(50)
+            }
+        } else delay(500)
+        delay(250)
     }
 
-    /** Plays a bundled clip and returns its length in milliseconds, or null when there is none. */
-    private fun play(path: String, volume: Float = 1f): Int? {
+    /** Plays a bundled clip and returns its player, or null when there is none. */
+    private fun play(path: String, volume: Float = 1f): MediaPlayer? {
         stop()
         return runCatching {
             context.assets.openFd(path).use { fd ->
@@ -210,6 +235,6 @@ class WorkoutCue(private val context: Context) {
                     setOnCompletionListener { it.release(); if (player === it) player = null }
                 }
             }
-        }.getOrNull()?.also { player = it }?.duration
+        }.getOrNull()?.also { player = it }
     }
 }

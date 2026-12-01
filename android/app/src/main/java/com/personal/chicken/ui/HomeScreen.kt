@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.WindowInsets
@@ -68,6 +69,7 @@ import com.personal.chicken.data.FitnessStats
 import com.personal.chicken.data.HomeDay
 import com.personal.chicken.data.AppPrefs
 import com.personal.chicken.workout.Move
+import com.personal.chicken.workout.WorkoutCatalog
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import java.time.LocalDate
@@ -76,26 +78,27 @@ import java.util.Locale
 import kotlin.math.abs
 
 /** What the home pages share without passing it down every call: the settings and the ways out of home. */
-class HomeEnv(val prefs: AppPrefs, val openSettings: () -> Unit, val addWeight: () -> Unit)
+class HomeEnv(val prefs: AppPrefs, val openSettings: () -> Unit, val addWeight: (LocalDate) -> Unit, val editGoal: () -> Unit)
 
 val LocalHomeEnv = staticCompositionLocalOf<HomeEnv> { error("HomeEnv not provided") }
 
 @Composable
-fun HomeScreen(log: FitnessLog, prefs: AppPrefs, onStartWorkout: (Move?) -> Unit, onOpenSettings: () -> Unit, onAddWeight: () -> Unit) {
-    CompositionLocalProvider(LocalHomeEnv provides remember(prefs) { HomeEnv(prefs, onOpenSettings, onAddWeight) }) {
+fun HomeScreen(log: FitnessLog, prefs: AppPrefs, onStartWorkout: (Move?) -> Unit, onOpenSettings: () -> Unit, onAddWeight: (LocalDate) -> Unit, onEditGoal: () -> Unit) {
+    CompositionLocalProvider(LocalHomeEnv provides remember(prefs) { HomeEnv(prefs, onOpenSettings, onAddWeight, onEditGoal) }) {
         HomePages(log, prefs, onStartWorkout)
     }
 }
 
 @Composable
 private fun HomePages(log: FitnessLog, prefs: AppPrefs, onStartWorkout: (Move?) -> Unit) {
+    val env = LocalHomeEnv.current
     var tab by rememberSaveable { mutableStateOf(HomeTab.Home) }
     // Bumped by the streak button, so Statistics scrolls to the streak picture.
     var jumpToStreak by remember { mutableStateOf(0) }
     val today = remember { LocalDate.now() }
     var selectedDay by rememberSaveable { mutableStateOf(today.toString()) }
     val trainingDays = prefs.trainingDays
-    val streak = FitnessStats.streak(trainingDays, log)
+    val streak = FitnessStats.streak(trainingDays, log, prefs.showSampleData)
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val tabBarHeight = ChickenSpace.tabTop + ChickenSpace.tabHeight + 2.dp + navBar
 
@@ -117,7 +120,12 @@ private fun HomePages(log: FitnessLog, prefs: AppPrefs, onStartWorkout: (Move?) 
                         onStartWorkout = { onStartWorkout(null) },
                     )
                     HomeTab.Workouts -> WorkoutsTab(streak, onStreak = { tab = HomeTab.Statistics; jumpToStreak++ }, onOpenWorkout = { onStartWorkout(it) })
-                    HomeTab.Statistics -> StatisticsTab(log, prefs, streak, jumpToStreak, onStreak = { jumpToStreak++ })
+                    HomeTab.Statistics -> StatisticsTab(
+                        log, prefs, streak, jumpToStreak,
+                        onStreak = { jumpToStreak++ },
+                        onAddWeight = { env.addWeight(LocalDate.now()) },
+                        onEditGoal = { env.editGoal() },
+                    )
                 }
             }
         }
@@ -144,7 +152,7 @@ internal fun PageHeader(title: String, streak: Int, onStreak: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = ChickenSpace.gutter),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(ChickenSpace.sm),
     ) {
         HeadingLabel(title, ChickenSize.title2)
         Spacer(Modifier.weight(1f))
@@ -162,11 +170,11 @@ private fun StreakButton(count: Int, onClick: () -> Unit) {
             .chickenShadow(shape)
             .background(ChickenColors.surface, shape)
             .plainClickable(onClick = onClick)
-            .padding(start = 12.dp, end = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(start = ChickenSpace.md, end = ChickenSpace.lg),
+        horizontalArrangement = Arrangement.spacedBy(ChickenSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(R.drawable.icon_fire), contentDescription = null, modifier = Modifier.size(18.dp))
+        Image(painterResource(R.drawable.icon_fire), contentDescription = null, modifier = Modifier.size(ChickenSize.iconMd))
         HeadingLabel("$count", ChickenSize.headline)
     }
 }
@@ -268,7 +276,7 @@ private fun DayStrip(days: List<HomeDay>, selected: HomeDay, trainingDays: Set<S
         state = listState,
         // The selected day settles at the page margin, not against the screen edge.
         contentPadding = PaddingValues(start = ChickenSpace.gutter, end = 400.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(ChickenSpace.sm),
         modifier = Modifier.fillMaxWidth().height(56.dp),
     ) {
         itemsIndexed(days, key = { _, day -> day.date.toString() }) { _, day ->
@@ -280,7 +288,7 @@ private fun DayStrip(days: List<HomeDay>, selected: HomeDay, trainingDays: Set<S
                 DayChip(day, dayCopy(day, trainingDays), !isTraining(day, trainingDays), modifier)
             } else {
                 val color = when {
-                    day.isToday -> ChickenColors.fgAccent
+                    day.isToday -> ChickenColors.coral
                     day.label in trainingDays -> ChickenColors.fgSecondary
                     else -> ChickenColors.fgRest
                 }
@@ -301,18 +309,18 @@ private fun DayChip(day: HomeDay, copy: String, isFree: Boolean, modifier: Modif
             .height(47.dp)
             .background(ChickenColors.surface, shape)
             .border(1.dp, if (day.isToday) ChickenColors.borderAccent else ChickenColors.strokeFreeChip, shape)
-            .padding(start = 4.dp, end = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+            .padding(start = ChickenSpace.xs, end = ChickenSpace.lg),
+        horizontalArrangement = Arrangement.spacedBy(ChickenSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .size(36.dp, 37.dp)
                 .clip(CircleShape)
-                .background(if (day.isToday) ChickenColors.fgAccent else if (isFree) ChickenColors.bgSoft else Color.Transparent),
+                .background(if (day.isToday) ChickenColors.coral else if (isFree) ChickenColors.bgSoft else Color.Transparent),
             contentAlignment = Alignment.Center,
         ) {
-            BodyLabel(day.label, ChickenSize.chip, if (day.isToday) Color.White else ChickenColors.fgSecondary)
+            BodyLabel(day.label, ChickenSize.chip, if (day.isToday) ChickenColors.surface else ChickenColors.fgSecondary)
         }
         BodyLabel(copy, ChickenSize.body, ChickenColors.fgPrimary)
     }
@@ -359,12 +367,12 @@ private fun DayCard(day: HomeDay, trainingDays: Set<String>, onStartWorkout: () 
 
 @Composable
 private fun WorkoutCardContent(day: HomeDay, onStartWorkout: () -> Unit) {
-    val wing = !day.isToday && day.label == "Fr"
-    val title = if (wing) "Wing press" else "Abs & Glutes"
+    val wing = !day.isToday && day.label == "Fr" && LocalHomeEnv.current.prefs.showSampleData
+    val title = if (wing) "Wing press" else WorkoutCatalog.TITLE
     val chips: @Composable () -> Unit = {
         // On a narrow card the chips wrap onto a second line rather than run off the edge.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ChickenChip(if (wing) "18 min" else "20 min", R.drawable.icon_time)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(ChickenSpace.sm), verticalArrangement = Arrangement.spacedBy(ChickenSpace.sm)) {
+            ChickenChip(if (wing) "18 min" else WorkoutCatalog.durationLabel, R.drawable.icon_time)
             ChickenChip("Dumbbells", R.drawable.icon_dumbbells)
             if (!wing) ChickenChip("Mat", R.drawable.icon_yoga_mat)
         }
@@ -381,7 +389,7 @@ private fun WorkoutCardContent(day: HomeDay, onStartWorkout: () -> Unit) {
             // A wide, low card (a phone in landscape): the chicken stands beside the words and the button, so it keeps
             // its height instead of shrinking between them.
             Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(ChickenSpace.md)) {
                     HeadingLabel(title, ChickenSize.title)
                     chips()
                     Spacer(Modifier.weight(1f))
@@ -391,7 +399,7 @@ private fun WorkoutCardContent(day: HomeDay, onStartWorkout: () -> Unit) {
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Column(Modifier.padding(top = 24.dp, start = 24.dp, end = 24.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Column(Modifier.padding(top = 24.dp, start = 24.dp, end = 24.dp), verticalArrangement = Arrangement.spacedBy(ChickenSpace.md)) {
                     HeadingLabel(title, ChickenSize.title)
                     chips()
                 }
@@ -408,80 +416,154 @@ private fun WorkoutCardContent(day: HomeDay, onStartWorkout: () -> Unit) {
 private fun WeightCard(log: FitnessLog, day: HomeDay, modifier: Modifier) {
     val env = LocalHomeEnv.current
     val prefs = env.prefs
-    val unit = prefs.weightUnit
+    val w = WeightModel(log, prefs)
     val shape = RoundedCornerShape(ChickenRadius.xl)
-    val current = log.latestWeight?.kg ?: com.personal.chicken.data.FitnessStats.BASELINE_WEIGHT_KG
-    val change = log.weeklyWeightChange ?: (current - com.personal.chicken.data.FitnessStats.BASELINE_LAST_WEEK_KG)
-    val changeColor = if (change > 0.05) ChickenColors.fgAccent else ChickenColors.fgPositive
-    val values = if (log.weights.size >= 2) log.weights.takeLast(9).map { it.kg } else com.personal.chicken.data.FitnessStats.baselineTrend.dropLast(1) + current
+    val pastKg = if (day.isPast) log.weights.lastOrNull { it.day == day.date }?.kg else null
     BoxWithConstraints(modifier.fillMaxWidth()) {
-    // On a narrow card the sparkline would shrink to a stub, so the numbers keep the room instead.
-    val roomForSparkline = maxWidth >= 360.dp
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .chickenShadow(shape)
-            .background(ChickenColors.weightSurface, shape)
-            .padding(24.dp),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        val pastKg = if (day.isPast) log.weights.lastOrNull { it.day == day.date }?.kg else null
-        if (!day.isToday && pastKg == null) {
-            // A day with no weigh-in: nothing logged in the past, or a day still to come.
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                BodyLabel("My weight", ChickenSize.callout, ChickenColors.fgSecondary)
-                BodyLabel(if (day.isPast) "No weigh-in that day." else "We’ll see… in the future.", ChickenSize.title2, ChickenColors.fgSecondary, maxLines = 2)
-            }
-        } else
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BodyLabel("My weight", ChickenSize.callout, ChickenColors.fgSecondary)
-                HeadingLabel(String.format(Locale.US, "%.1f %s", prefs.display(pastKg ?: current), unit), ChickenSize.title2)
-            }
-            if (day.isToday) Column {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    BodyLabel(String.format(Locale.US, "%+.1f %s", prefs.display(change), unit), ChickenSize.callout, changeColor)
-                    Image(
-                        painterResource(R.drawable.icon_delta_down),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(changeColor),
-                        modifier = Modifier.size(6.dp, 6.4.dp).graphicsLayer { rotationZ = if (change > 0) 180f else 0f },
-                    )
-                }
-                BodyLabel("vs last week", ChickenSize.callout, ChickenColors.fgSecondary)
-            }
-            if (roomForSparkline && day.isToday) Sparkline(values, changeColor, Modifier.weight(1f).height(44.dp))
-        }
-        val plusShape = RoundedCornerShape(ChickenRadius.lg)
-        if (day.isToday) Box(
-            Modifier.size(56.dp).chickenShadow(plusShape).background(Color.White, plusShape).plainClickable(onClick = env.addWeight),
-            contentAlignment = Alignment.Center,
+        // On a narrow card the line would shrink to a stub, so the numbers keep the room instead.
+        val roomForTrend = maxWidth >= 340.dp
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .chickenShadow(shape)
+                .background(ChickenColors.surface, shape)
+                .padding(ChickenSpace.xl)
+                .heightIn(min = 55.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ChickenSpace.lg),
         ) {
-            Image(painterResource(R.drawable.icon_plus), contentDescription = "Log weight", modifier = Modifier.size(18.dp))
+            when {
+                day.isToday && !w.hasWeight -> WeightEmpty(day, Modifier.weight(1f))
+                day.isToday -> WeightFilled(w, w.currentKg, showsTrend = roomForTrend, Modifier.weight(1f))
+                pastKg != null -> WeightFilled(w, pastKg, showsTrend = false, Modifier.weight(1f))
+                else -> WeightEmpty(day, Modifier.weight(1f))
+            }
+            if (day.isToday || day.isPast) ChickenPlusButton { env.addWeight(day.date) }
         }
-    }
     }
 }
 
-/** A thin line through the recent weights, its newest point marked with a dot. */
 @Composable
-private fun Sparkline(values: List<Double>, color: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        if (values.size < 2) return@Canvas
-        val min = values.min()
-        val max = values.max()
-        val span = (max - min).takeIf { it > 0 } ?: 1.0
-        val pad = 4.dp.toPx()
-        fun point(i: Int) = Offset(
-            pad + (size.width - 2 * pad) * i / (values.size - 1),
-            pad + (size.height - 2 * pad) * (1 - ((values[i] - min) / span).toFloat()),
+private fun WeightEmpty(day: HomeDay, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ChickenSpace.xs)) {
+        HeadingLabel("My weight", ChickenSize.headline)
+        BodyLabel(
+            when {
+                day.isPast -> "No weigh-in that day."
+                day.isToday -> "Add your first weigh-in."
+                else -> "We’ll see… in the future."
+            },
+            ChickenSize.title2, ChickenColors.fgSecondary, maxLines = 2,
         )
-        val path = Path().apply {
-            moveTo(point(0).x, point(0).y)
-            for (i in 1 until values.size) lineTo(point(i).x, point(i).y)
+    }
+}
+
+/** "My weight" in Gaegu headline, the number in stat size with its unit in grey, the change, and the line. */
+@Composable
+private fun WeightFilled(w: WeightModel, kg: Double, showsTrend: Boolean, modifier: Modifier) {
+    val prefs = w.prefs
+    Row(modifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(ChickenSpace.md)) {
+        Column(verticalArrangement = Arrangement.spacedBy(ChickenSpace.xs)) {
+            HeadingLabel("My weight", ChickenSize.headline)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(ChickenSpace.xs)) {
+                HeadingLabel(String.format(Locale.US, "%.1f", prefs.display(kg)), ChickenSize.stat)
+                BodyLabel(prefs.weightUnit, ChickenSize.body, ChickenColors.fgSecondary, Modifier.padding(bottom = 6.dp))
+            }
         }
-        drawPath(path, color, style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(color, radius = 4.dp.toPx(), center = point(values.size - 1))
+        val delta = w.homeDelta
+        if (showsTrend && delta != null) {
+            // A change since the last weigh-in is judged by the goal; the distance still to go is neutral.
+            val tint = if (delta.toGoal) ChickenColors.fgSecondary else w.changeColor(delta.kg)
+            Column(Modifier.padding(bottom = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChickenSpace.xs)) {
+                    BodyLabel(if (delta.toGoal) w.formattedDistance(delta.kg) else w.formattedChange(delta.kg), ChickenSize.callout, tint)
+                    if (w.displayChange(delta.kg) != 0.0) Image(
+                        painterResource(R.drawable.icon_delta_down),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(tint),
+                        modifier = Modifier.size(ChickenSize.iconInline).graphicsLayer { rotationZ = if (delta.kg > 0) 180f else 0f },
+                    )
+                }
+                BodyLabel(delta.caption, ChickenSize.callout, ChickenColors.fgSecondary)
+            }
+        }
+        val spark = w.sparklineValues
+        if (showsTrend && spark.isNotEmpty()) {
+            // By date, ending in the goal like the Statistics chart.
+            WeightSparkline(
+                spark,
+                w.changeColor(w.shownChange ?: 0.0),
+                Modifier.weight(1f).height(44.dp),
+                positions = if (prefs.showSampleData) null else FitnessStats.datePositions(w.log.weights.takeLast(6).map { it.day }),
+                goal = if (prefs.hasGoal) prefs.goalWeightKg else null,
+            )
+        } else if (showsTrend && prefs.hasGoal && abs(prefs.display(kg) - prefs.display(prefs.goalWeightKg)) >= 0.05) {
+            // Before there is a trend, the way ahead: from today's weight to the goal, as on the progress sheet.
+            WeightGoalSparkline(kg, prefs.goalWeightKg, ChickenColors.coral, Modifier.weight(1f).height(44.dp))
+        }
+    }
+}
+
+/** The weight numbers Home and Statistics share: the current weight, the change, and its colour against the goal. */
+class WeightModel(val log: FitnessLog, val prefs: AppPrefs) {
+    data class Delta(val kg: Double, val caption: String, val toGoal: Boolean)
+
+    private val sample = prefs.showSampleData
+
+    /** A real weigh-in exists (or test data stands in for one). */
+    val hasWeight: Boolean get() = sample || log.latestWeight != null
+    val currentKg: Double get() = if (sample) FitnessStats.BASELINE_WEIGHT_KG else log.latestWeight?.kg ?: 0.0
+
+    /** Since the previous weigh-in (test data: since last week). */
+    val shownChange: Double?
+        get() {
+            if (sample) return currentKg - FitnessStats.BASELINE_LAST_WEEK_KG
+            val recent = log.weights.takeLast(2)
+            return if (recent.size == 2) recent[1].kg - recent[0].kg else null
+        }
+
+    /**
+     * The block after the weight on Home: the change since the previous weigh-in, or with only one weigh-in, how far
+     * the goal still is (signed, so the arrow points the way to go).
+     */
+    val homeDelta: Delta?
+        get() {
+            if (sample) return shownChange?.let { Delta(it, "vs last week", false) }
+            val recent = log.weights.takeLast(2)
+            if (recent.size == 2) return Delta(recent[1].kg - recent[0].kg, "vs last weigh-in", false)
+            val only = log.weights.lastOrNull() ?: return null
+            if (!prefs.hasGoal || abs(prefs.display(prefs.goalWeightKg) - prefs.display(only.kg)) < 0.05) return null
+            return Delta(prefs.goalWeightKg - only.kg, "to goal", true)
+        }
+
+    val sparklineValues: List<Double>
+        get() = if (!sample) (if (log.weights.size >= 2) log.weights.takeLast(6).map { it.kg } else emptyList())
+        else (FitnessStats.baselineTrend.dropLast(1) + currentKg).takeLast(6)
+
+    fun displayChange(kg: Double): Double = Math.round(prefs.display(kg) * 10) / 10.0
+
+    fun formattedChange(kg: Double): String {
+        val change = displayChange(kg)
+        val sign = if (change > 0) "+" else if (change < 0) "−" else ""
+        return sign + String.format(Locale.US, "%.1f %s", abs(change), prefs.weightUnit)
+    }
+
+    /** A distance without a sign: "3.0 kg". */
+    fun formattedDistance(kg: Double): String = String.format(Locale.US, "%.1f %s", abs(displayChange(kg)), prefs.weightUnit)
+
+    /**
+     * Green when the change brings the weight closer to the goal, coral when it moves away, so gaining reads as good
+     * for someone who wants to gain. No change, or no goal to judge by, stays neutral.
+     */
+    fun changeColor(kg: Double): Color {
+        if (displayChange(kg) == 0.0 || !prefs.hasGoal) return ChickenColors.fgSecondary
+        val goal = prefs.goalWeightKg
+        val now = abs(currentKg - goal)
+        val before = abs(currentKg - kg - goal)
+        return when {
+            now < before -> ChickenColors.fgPositive
+            now > before -> ChickenColors.coral
+            else -> ChickenColors.fgSecondary
+        }
     }
 }

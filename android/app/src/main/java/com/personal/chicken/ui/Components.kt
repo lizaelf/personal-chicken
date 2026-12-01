@@ -24,6 +24,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -102,7 +109,7 @@ fun ChickenPrimaryButton(title: String, icon: Int? = null, onClick: () -> Unit) 
     ) {
         HeadingLabel(title, ChickenSize.headline, ChickenColors.surface)
         if (icon != null) {
-            Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp), colorFilter = ColorFilter.tint(ChickenColors.surface))
+            Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(ChickenSize.iconMd), colorFilter = ColorFilter.tint(ChickenColors.surface))
         }
     }
 }
@@ -112,14 +119,77 @@ fun ChickenChip(title: String, icon: Int) {
     val shape = RoundedCornerShape(ChickenRadius.sm)
     Row(
         modifier = Modifier
-            .height(36.dp)
+            .height(28.dp)
             .border(1.dp, ChickenColors.strokeMuted, shape)
-            .padding(start = 8.dp, end = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(start = ChickenSpace.sm, end = ChickenSpace.md),
+        horizontalArrangement = Arrangement.spacedBy(ChickenSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(if (icon == R.drawable.icon_time) 24.dp else 20.dp))
-        BodyLabel(title, ChickenSize.body)
+        // The clock is drawn on an artboard with its own margin, so it sits a little larger than the others.
+        Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(if (icon == R.drawable.icon_time) 18.dp else 15.dp))
+        BodyLabel(title, ChickenSize.callout)
+    }
+}
+
+/** The + that logs a weigh-in: the icon radius (16), on the surface. */
+@Composable
+fun ChickenPlusButton(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(ChickenRadius.sm)
+    Box(
+        Modifier.size(51.dp).chickenShadow(shape).background(ChickenColors.surface, shape).plainClickable(onClick = onClick)
+            .semantics { contentDescription = "Add weight" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(painterResource(R.drawable.icon_plus), contentDescription = null, modifier = Modifier.size(ChickenSize.iconMd))
+    }
+}
+
+/** A text button: Gaegu headline in the secondary ink ("Skip", "Read all"). */
+@Composable
+fun ChickenTextButton(title: String, color: Color = ChickenColors.fgSecondary, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).plainClickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        HeadingLabel(title, ChickenSize.headline, color)
+    }
+}
+
+/** A drawn ✕ in the secondary ink: closing is a way out, not the main action. */
+@Composable
+fun ChickenCloseButton(size: Dp = 40.dp, iconSize: Dp = 13.dp, onClick: () -> Unit) {
+    Box(Modifier.size(size).plainClickable(onClick = onClick).semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) {
+        CloseGlyph(iconSize, ChickenColors.fgSecondary)
+    }
+}
+
+/** One height for every choice chip a finger picks (days, units): the 44 dp touch minimum. */
+val DAY_CHIP_HEIGHT = 44.dp
+
+/** Chips on the seven-column Workout days grid, so shorter rows (kg / lb) keep the same chip width. */
+@Composable
+fun ChickenDayChipRow(items: List<String>, selected: (String) -> Boolean, spoken: (String) -> String = { it }, onTap: (String) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ChickenSpace.sm)) {
+        items.forEach { item ->
+            val on = selected(item)
+            Box(
+                Modifier.weight(1f).height(DAY_CHIP_HEIGHT).background(if (on) ChickenColors.coral else ChickenColors.bgSoft, CircleShape)
+                    .plainClickable { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTap(item) }
+                    .semantics { contentDescription = spoken(item); this.selected = on },
+                contentAlignment = Alignment.Center,
+            ) { BodyLabel(item, ChickenSize.callout, if (on) ChickenColors.surface else ChickenColors.fgSecondary) }
+        }
+        repeat(7 - items.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** A back chevron. */
+@Composable
+fun ChickenBackButton(onClick: () -> Unit) {
+    Box(Modifier.size(32.dp).plainClickable(onClick = onClick).semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(width = 8.dp, height = 14.dp)) {
+            val w = 2.dp.toPx()
+            drawLine(ChickenColors.fgPrimary, Offset(size.width, 0f), Offset(0f, size.height / 2), w, StrokeCap.Round)
+            drawLine(ChickenColors.fgPrimary, Offset(0f, size.height / 2), Offset(size.width, size.height), w, StrokeCap.Round)
+        }
     }
 }
 
@@ -163,14 +233,14 @@ fun ChickenTabBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
                         .weight(1f)
                         .height(ChickenSpace.tabHeight)
                         .chickenShadow(shape, enabled = on)
-                        .background(if (on) ChickenColors.tabOn else Color.Transparent, shape)
+                        .background(if (on) ChickenColors.surface else Color.Transparent, shape)
                         .plainClickable(role = Role.Tab) {
                             if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             onSelect(tab)
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    HeadingLabel(tab.title, ChickenSize.body, if (on) ChickenColors.fgInverse else ChickenColors.fgSecondary)
+                    HeadingLabel(tab.title, ChickenSize.body, if (on) ChickenColors.fgPrimary else ChickenColors.fgSecondary)
                 }
             }
         }
@@ -320,5 +390,19 @@ fun ChickenFrames(name: String, fps: Float, loopPause: Float = 0f, modifier: Mod
         Image(painterResource(placeholder), contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, alignment = alignment)
     } else {
         Spacer(modifier)
+    }
+}
+
+/**
+ * A label centred under a point [x] across a row [width] wide, but kept inside the row, so one by the edge never
+ * pushes the row wider or runs off it.
+ */
+@Composable
+fun CenteredLabel(text: String, x: Dp, width: Dp, color: Color, size: TextUnit) {
+    androidx.compose.ui.layout.Layout(content = { BodyLabel(text, size, color) }) { measurables, constraints ->
+        val placeable = measurables.first().measure(constraints.copy(minWidth = 0))
+        val rowW = width.roundToPx()
+        val left = (x.roundToPx() - placeable.width / 2).coerceIn(0, maxOf(0, rowW - placeable.width))
+        layout(rowW, placeable.height) { placeable.place(left, 0) }
     }
 }
