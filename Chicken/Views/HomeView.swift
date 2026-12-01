@@ -930,7 +930,7 @@ struct HomeView: View {
                             values: usesSampleWeight
                                 ? FitnessStats.weightTrend(endingAt: currentWeightKg).map { $0.map(displayWeight) }
                                 : statsWeights.map { Optional(displayWeight($0.kg)) },
-                            startLabel: FitnessStats.shortDate(FitnessStats.statsWindowStart),
+                            startLabel: FitnessStats.statsStartLabel(statsWindowStart),
                             positions: usesSampleWeight ? nil : statsWeights.map { $0.position }
                         )
                         .id(currentWeightKg)
@@ -1414,7 +1414,7 @@ struct HomeView: View {
                     }
                 }
                 .frame(height: 8)
-                .padding(.top, 16)
+                .padding(.top, Theme.Space.sm)
             }
             }
             .padding(.top, Theme.Space.xl)
@@ -1442,11 +1442,14 @@ struct HomeView: View {
     private var caloriesCard: some View {
         let weeks = showSampleData
             ? SampleData.weeklyCalories
-            : FitnessStats.weeklyCalories(weeks: 8, log: log, fallbackKg: hasWeight ? currentWeightKg : FitnessStats.baselineWeightKg)
+            : FitnessStats.weeklyCalories(
+                weeks: FitnessStats.statsWeekCount(from: statsWindowStart),
+                log: log,
+                fallbackKg: hasWeight ? currentWeightKg : FitnessStats.baselineWeightKg
+            )
         let thisWeek = weeks.last ?? 0
         let lastWeek = weeks.dropLast().last ?? 0
         let change = Int((thisWeek - lastWeek).rounded())
-        let start: Date? = FitnessStats.statsWindowStart
         return StatsTrendCard(
             title: "Calories burned",
             value: "\(Int(thisWeek.rounded()))",
@@ -1455,19 +1458,25 @@ struct HomeView: View {
             deltaColor: change > 0 ? Theme.fgPositive : Theme.fgSecondary,
             chartColor: Theme.coral,
             values: weeks,
-            startLabel: start.map(FitnessStats.shortDate) ?? "",
+            startLabel: FitnessStats.statsStartLabel(statsWindowStart),
             wholeNumberAxis: true
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Calories burned this week, about \(Int(thisWeek.rounded())) kilocalories, \(change >= 0 ? "up" : "down") \(abs(change)) from last week")
     }
 
+    /// Where both Statistics charts begin: the first record, or eight weeks back with sample data on.
+    private var statsWindowStart: Date {
+        FitnessStats.statsWindowStart(log: showSampleData ? nil : log)
+    }
+
     /// Weigh-ins inside the Statistics window, each with where its day falls across it. The last weigh-in before
     /// the window, if any, is carried in at the left edge so the line starts from what was known then.
     private var statsWeights: [(kg: Double, position: Double)] {
-        let startKey = FitnessLog.key(for: FitnessStats.statsWindowStart)
+        let start = statsWindowStart
+        let startKey = FitnessLog.key(for: start)
         let inside = log.weights.filter { $0.day >= startKey }.compactMap { entry in
-            FitnessLog.date(from: entry.day).map { (kg: entry.kg, position: FitnessStats.statsPosition(of: $0)) }
+            FitnessLog.date(from: entry.day).map { (kg: entry.kg, position: FitnessStats.statsPosition(of: $0, start: start)) }
         }
         let carried = log.weights.last { $0.day < startKey }.map { [(kg: $0.kg, position: 0.0)] } ?? []
         return carried + inside
@@ -1669,17 +1678,35 @@ enum FitnessStats {
 
     static var chartEndLabel: String { shortDate(Date()) }
 
-    /// Both Statistics charts cover the same stretch: the eight weeks up to today, starting on a Monday.
-    static var statsWindowStart: Date {
+    /// Both Statistics charts cover the same stretch: from the first weigh-in or workout up to today, at most the
+    /// eight weeks up to today (starting on a Monday). With no `log` (sample data) it is always the full eight weeks.
+    static func statsWindowStart(log: FitnessLog?) -> Date {
         let cal = FitnessLog.calendar
         let back = cal.date(byAdding: .weekOfYear, value: -7, to: Date()) ?? Date()
-        return cal.dateInterval(of: .weekOfYear, for: back)?.start ?? back
+        let eightWeeks = cal.dateInterval(of: .weekOfYear, for: back)?.start ?? back
+        guard let log else { return eightWeeks }
+        let firstKey = ([log.weights.first?.day, log.workoutDays.min()].compactMap { $0 }).min()
+        let first = firstKey.flatMap(FitnessLog.date(from:)).map { cal.startOfDay(for: $0) } ?? cal.startOfDay(for: Date())
+        return max(eightWeeks, first)
+    }
+
+    /// Mondays-start weeks the window touches, this week included.
+    static func statsWeekCount(from start: Date) -> Int {
+        let cal = FitnessLog.calendar
+        guard let first = cal.dateInterval(of: .weekOfYear, for: start)?.start,
+              let now = cal.dateInterval(of: .weekOfYear, for: Date())?.start else { return 8 }
+        let weeks = cal.dateComponents([.weekOfYear], from: first, to: now).weekOfYear ?? 7
+        return min(max(weeks + 1, 1), 8)
+    }
+
+    /// The window's left label; empty when the window starts today, so "Dec 1" isn't shown at both ends.
+    static func statsStartLabel(_ start: Date) -> String {
+        FitnessLog.calendar.isDateInToday(start) ? "" : shortDate(start)
     }
 
     /// Where a day falls across the Statistics window, 0 at its first day and 1 today.
-    static func statsPosition(of date: Date) -> Double {
+    static func statsPosition(of date: Date, start: Date) -> Double {
         let cal = FitnessLog.calendar
-        let start = statsWindowStart
         let today = cal.startOfDay(for: Date())
         let whole = today.timeIntervalSince(start)
         guard whole > 0 else { return 1 }
@@ -1935,22 +1962,27 @@ private struct WeightProgressSheet: View {
     private var axisLabels: some View {
         let count = values.compactMap { $0 }.count
         return GeometryReader { proxy in
-            let inset: CGFloat = 4
+            let inset: CGFloat = 6
             let plotW = proxy.size.width - 2 * inset
             let todayX = inset + plotW * CGFloat(max(count - 1, 0)) / CGFloat(max(count, 1))
             ZStack(alignment: .topLeading) {
                 if count > 1 {
                     Text(startLabel)
                 }
+                // Centred under today's point but kept inside the row, so a first weigh-in at the left edge
+                // doesn't push the row wider and cut "Goal" off on the right.
                 Text("Today")
                     .foregroundStyle(Theme.fgPrimary)
                     .fixedSize()
-                    .alignmentGuide(.leading) { $0[HorizontalAlignment.center] - todayX }
+                    .alignmentGuide(.leading) { d in
+                        -min(max(todayX - d.width / 2, 0), proxy.size.width - d.width)
+                    }
                 Text("Goal")
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .frame(width: proxy.size.width, alignment: .trailing)
             }
+            .frame(width: proxy.size.width, alignment: .topLeading)
         }
-        .frame(height: 16)
+        .frame(height: 20)
     }
 
     var body: some View {
@@ -1969,7 +2001,7 @@ private struct WeightProgressSheet: View {
                 .frame(height: 140)
                 .clipped()
                 axisLabels
-                    .font(Theme.Text.caption)
+                    .font(Theme.Text.callout)
                     .foregroundStyle(Theme.fgSecondary)
             }
             .padding(.top, 8)
@@ -2038,14 +2070,16 @@ private struct WeightTrendChart: View {
             let ranged = known + (goal.map { [$0] } ?? [])
             let rawMin = ranged.min() ?? 0
             let rawMax = ranged.max() ?? 1
-            let pad = max((rawMax - rawMin) * 0.08, 0.2)
+            // With a weight written beside today's point, leave a label's height of room above and below the line.
+            let pad = max((rawMax - rawMin) * (currentLabel != nil ? 0.3 : 0.08), 0.2)
             let minV = domain?.lowerBound ?? rawMin - pad
             let maxV = domain?.upperBound ?? rawMax + pad
             let span = max(maxV - minV, 0.1)
             let goalPoint = goalAsPoint && goal != nil
             // One more slot on the right for the goal point.
             let slots = max(known.count - (goalPoint ? 0 : 1), 1)
-            let inset: CGFloat = 4
+            // The goal ring (4.5 pt and its stroke) needs a little more room than a dot at the plot's edge.
+            let inset: CGFloat = goalPoint ? 6 : 4
             let plotW = size.width - 2 * inset
             let plotH = size.height - 2 * inset
             let weak = Theme.gridWeak
@@ -2127,7 +2161,7 @@ private struct WeightTrendChart: View {
                 var dash = Path()
                 dash.move(to: last)
                 dash.addLine(to: target)
-                context.stroke(dash, with: .color(line), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 5]))
+                context.stroke(dash, with: .color(line), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 9]))
 
                 let ring = Path(ellipseIn: CGRect(x: target.x - 4.5, y: target.y - 4.5, width: 9, height: 9))
                 context.fill(ring, with: .color(Theme.surface))
@@ -2135,7 +2169,7 @@ private struct WeightTrendChart: View {
                 if let goalLabel {
                     // Left of the point, level with it, clear of the dashed line rising from the left.
                     Self.drawLabel(
-                        Text(goalLabel).font(Theme.Text.caption).foregroundStyle(Theme.fgSecondary),
+                        Text(goalLabel).font(Theme.Text.callout).foregroundStyle(Theme.fgSecondary),
                         at: CGPoint(x: target.x - 10, y: max(target.y, 10)),
                         anchor: .trailing,
                         in: &context, bounds: size
@@ -2146,12 +2180,15 @@ private struct WeightTrendChart: View {
             let dot = Path(ellipseIn: CGRect(x: last.x - 4.5, y: last.y - 4.5, width: 9, height: 9))
             context.fill(dot, with: .color(line))
             if let currentLabel {
-                // Above and left of the point, clear of the dashed line that leaves it to the right.
-                let above = last.y > 24
+                // On the side of the point away from the dashed line to the goal: above it when the line falls, below
+                // when it rises. Right of the point when it stands at the left edge (a first weigh-in), else left of it.
+                let goalY = goalPoint ? goal.map { inset + plotH * (1 - CGFloat(($0 - minV) / span)) } : nil
+                let above = goalY.map { $0 >= last.y } ?? (last.y > 24)
+                let nearLeft = last.x < size.width / 2
                 Self.drawLabel(
-                    Text(currentLabel).font(Theme.Text.callout).foregroundStyle(Theme.fgPrimary),
-                    at: CGPoint(x: last.x - 4, y: above ? last.y - 8 : last.y + 8),
-                    anchor: above ? .bottomTrailing : .topTrailing,
+                    Text(currentLabel).font(Theme.Text.row).foregroundStyle(Theme.fgPrimary),
+                    at: CGPoint(x: nearLeft ? last.x + 8 : last.x - 4, y: above ? last.y - 8 : last.y + 8),
+                    anchor: above ? (nearLeft ? .bottomLeading : .bottomTrailing) : (nearLeft ? .topLeading : .topTrailing),
                     in: &context, bounds: size
                 )
             }
@@ -2170,7 +2207,11 @@ private struct WeightTrendChart: View {
     ) {
         let resolved = context.resolve(text)
         let measured = resolved.measure(in: bounds)
-        let origin = CGPoint(x: point.x - anchor.x * measured.width, y: point.y - anchor.y * measured.height)
+        // Kept inside the canvas, so a label by a point at the edge is never cut off.
+        let origin = CGPoint(
+            x: min(max(point.x - anchor.x * measured.width, 4), bounds.width - measured.width - 4),
+            y: min(max(point.y - anchor.y * measured.height, 1), bounds.height - measured.height - 1)
+        )
         let frame = CGRect(origin: origin, size: measured)
         context.fill(
             RoundedRectangle(cornerRadius: 4, style: .continuous).path(in: frame.insetBy(dx: -4, dy: -1)),

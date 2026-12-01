@@ -130,9 +130,6 @@ struct OnboardingView: View {
 
     /// 4 pt above the 44 pt row of back, progress and skip.
     static let topBarHeight: CGFloat = 48
-    /// Space from the welcome title down to the bottom of the screen: the title's own gap, the gap above the button,
-    /// the button and the gap under it. The splash uses it to set its greeting where this screen does.
-    static let welcomeTitleBottom: CGFloat = welcomeTitleGap + buttonGap + 56 + Theme.Space.lg
     static let welcomeTitleGap: CGFloat = Theme.Space.xl + Theme.Space.sm
     static let buttonGap: CGFloat = Theme.Space.lg + Theme.Space.lg
 
@@ -342,8 +339,7 @@ struct OnboardingView: View {
         .background { PaperBackground() }
 }
 
-/// The chicken of the first onboarding screen. The splash draws the same view at the same spot, so the launch hands
-/// over to onboarding without the chicken moving.
+/// The chicken of the first onboarding screen.
 struct WelcomeChicken: View {
     var isPlaying = true
 
