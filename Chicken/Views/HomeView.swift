@@ -111,7 +111,7 @@ struct HomeView: View {
         .overlay(alignment: .bottom) {
             ZStack(alignment: .bottom) {
                 if showingWeightSheet {
-                    Color.black.opacity(0.25)
+                    Theme.scrim
                         .ignoresSafeArea()
                         .onTapGesture {
                             showingWeightSheet = false
@@ -147,7 +147,7 @@ struct HomeView: View {
                 }
 
                 if showingProgressSheet {
-                    Color.black.opacity(0.25)
+                    Theme.scrim
                         .ignoresSafeArea()
                         .onTapGesture { showingProgressSheet = false }
                         .transition(.opacity)
@@ -506,7 +506,7 @@ struct HomeView: View {
 
     private func dayDot(_ day: HomeDay) -> some View {
         let color: Color = {
-            if day.isToday { return Theme.fgAccent }
+            if day.isToday { return Theme.coral }
             if trainingDays.contains(day.label) { return Theme.fgSecondary }
             return Theme.fgRest
         }()
@@ -720,7 +720,7 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(24)
         .background(
-            Theme.weightSurface,
+            Theme.surface,
             in: RoundedRectangle(cornerRadius: Theme.Radius.xl, style: .continuous)
         )
         .chickenShadow()
@@ -997,7 +997,7 @@ struct HomeView: View {
                         ? Color.clear
                         : (cell.workedOut || cell.plannedTraining
                             ? Theme.calToday
-                            : Theme.calDay)
+                            : Theme.bgSoft)
                 )
             if let day = cell.day {
                 if cell.workedOut {
@@ -1294,7 +1294,7 @@ struct HomeView: View {
     }
 
     private func changeColor(_ kg: Double) -> Color {
-        displayChange(kg) > 0 ? Theme.fgAccent : Theme.fgPositive
+        displayChange(kg) > 0 ? Theme.coral : Theme.fgPositive
     }
 
     private var sparklineValues: [Double] {
@@ -1442,7 +1442,7 @@ struct HomeView: View {
             unit: "kcal",
             delta: "\(change > 0 ? "+" : change < 0 ? "−" : "")\(abs(change)) kcal",
             deltaColor: change > 0 ? Theme.fgPositive : Theme.fgSecondary,
-            chartColor: Theme.fgAccent,
+            chartColor: Theme.coral,
             values: weeks,
             startLabel: start.map(FitnessStats.shortDate) ?? "",
             wholeNumberAxis: true
@@ -1755,12 +1755,12 @@ private struct StatsTrendCard: View {
     /// Where each known value sits across the chart, 0…1; evenly spaced when not given.
     var positions: [Double]? = nil
 
-    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.fgAccent, values: [Double], startLabel: String, wholeNumberAxis: Bool = false) {
+    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.coral, values: [Double], startLabel: String, wholeNumberAxis: Bool = false) {
         self.init(title: title, value: value, unit: unit, delta: delta, deltaColor: deltaColor, chartColor: chartColor, values: values.map { Optional($0) }, startLabel: startLabel)
         self.wholeNumberAxis = wholeNumberAxis
     }
 
-    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.fgAccent, values: [Double?], startLabel: String, goal: Double? = nil, goalLabel: String? = nil, positions: [Double]? = nil) {
+    init(title: String, value: String, unit: String, delta: String, deltaColor: Color = Theme.fgPositive, chartColor: Color = Theme.coral, values: [Double?], startLabel: String, goal: Double? = nil, goalLabel: String? = nil, positions: [Double]? = nil) {
         self.positions = positions
         self.goal = goal
         self.goalLabel = goalLabel
@@ -1947,7 +1947,7 @@ private struct WeightProgressSheet: View {
             VStack(spacing: 8) {
                 WeightTrendChart(
                     values: values,
-                    line: Theme.fgAccent,
+                    line: Theme.coral,
                     goal: display(goalKg),
                     // "Goal" is written under the point, so the label on it is just the weight.
                     goalLabel: formatted(goalKg),
@@ -2004,12 +2004,12 @@ private struct WeightTrendChart: View {
     /// Where each known value sits across the width, 0…1 (by date); evenly spaced when not given.
     var positions: [Double]? = nil
 
-    init(values: [Double], line: Color = Theme.fgAccent) {
+    init(values: [Double], line: Color = Theme.coral) {
         self.values = values.map { Optional($0) }
         self.line = line
     }
 
-    init(values: [Double?], line: Color = Theme.fgAccent, goal: Double? = nil, goalLabel: String? = nil, currentLabel: String? = nil, quietGrid: Bool = false, goalAsPoint: Bool = false, domain: ClosedRange<Double>? = nil, positions: [Double]? = nil) {
+    init(values: [Double?], line: Color = Theme.coral, goal: Double? = nil, goalLabel: String? = nil, currentLabel: String? = nil, quietGrid: Bool = false, goalAsPoint: Bool = false, domain: ClosedRange<Double>? = nil, positions: [Double]? = nil) {
         self.values = values
         self.domain = domain
         self.positions = positions

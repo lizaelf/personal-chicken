@@ -169,7 +169,7 @@ struct OnboardingView: View {
             if let eyebrow {
                 Text(eyebrow)
                     .font(Theme.Text.title3)
-                    .foregroundStyle(Theme.fgAccent)
+                    .foregroundStyle(Theme.coral)
             }
             Group {
                 if let lines {
@@ -256,7 +256,7 @@ struct OnboardingView: View {
     // MARK: Screen 3: goal weight
 
     private var pickGoal: some View {
-        page(title: Text("Your \(Text("goal").foregroundStyle(Theme.fgAccent)) weight")) {
+        page(title: Text("Your \(Text("goal").foregroundStyle(Theme.coral)) weight")) {
             still("OnboardingGoal", chickenShare: Self.pairedArtShare, belowFeet: 0.009)
         } control: {
             WeightWheels(unit: weightUnit, whole: $goalWhole, tenth: $goalTenth)

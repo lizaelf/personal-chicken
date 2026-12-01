@@ -181,7 +181,7 @@ private struct CountdownView: View {
     var body: some View {
         Text("\(count)")
             .font(Theme.Text.countdown)
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(Theme.fgPrimary)
             .id(count)
             .transition(.asymmetric(
                 insertion: .scale(scale: 0.55).combined(with: .opacity),

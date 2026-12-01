@@ -152,10 +152,10 @@ struct WeekDayChip: View {
         HStack(spacing: 9) {
             Text(label)
                 .font(Theme.Text.chip)
-                .foregroundStyle(fillInner ? Theme.white : Theme.fgSecondary)
+                .foregroundStyle(fillInner ? Theme.surface : Theme.fgSecondary)
                 .frame(width: 36, height: 37)
                 .background {
-                    Capsule().fill(fillInner ? Theme.fgAccent : (isFree ? Theme.bgSoft : Color.clear))
+                    Capsule().fill(fillInner ? Theme.coral : (isFree ? Theme.bgSoft : Color.clear))
                 }
                 .overlay {
                     if !fillInner {
@@ -229,7 +229,7 @@ struct ChickenChoiceChip: View {
     let title: String
     var selected = false
     var selectedFill: Color = Theme.chipFill
-    var selectedForeground: Color = Theme.fgInverse
+    var selectedForeground: Color = Theme.fgPrimary
     var expands = false
     var height: CGFloat = 36
     var spokenTitle: String? = nil
@@ -321,7 +321,7 @@ struct ChickenPlusButton: View {
                 .frame(width: 51, height: 51)
                 .background(
                     RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
-                        .fill(Theme.white)
+                        .fill(Theme.surface)
                 )
                 .chickenShadow()
         }
@@ -597,12 +597,12 @@ struct ChickenTabBar: View {
                     } label: {
                         Text(tab.title)
                             .font(Theme.Text.tab)
-                            .foregroundStyle(tab == selected ? Theme.fgInverse : Theme.fgSecondary)
+                            .foregroundStyle(tab == selected ? Theme.fgPrimary : Theme.fgSecondary)
                             .frame(maxWidth: .infinity)
                             .frame(height: Theme.Space.tabHeight)
                             .padding(.horizontal, Theme.Space.md)
                             .background(
-                                tab == selected ? Theme.tabOn : Color.clear,
+                                tab == selected ? Theme.surface : Color.clear,
                                 in: RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
                             )
                             .chickenShadow(tab == selected)

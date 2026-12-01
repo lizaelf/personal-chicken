@@ -4,67 +4,42 @@ import UIKit
 enum Theme {
     // MARK: Color — keep in sync with `web/index.html` :root
 
-    static let cream = Color("Cream")
-    /// #EF6856
+    /// #EF6856 — the one accent: buttons, selection, charts, icons.
     static let coral = Color("Coral")
-    static let ink = Color("Ink")
-    static let moveLabel = Color("MoveLabel")
-    static let charmInk = Color("CharmInk")
-    static let buttonCream = Color("ButtonCream")
 
     /// #FDF6EC
     static let canvas = Color(red: 253 / 255, green: 246 / 255, blue: 236 / 255)
     /// #2C1F1C
     static let fgPrimary = Color(red: 44 / 255, green: 31 / 255, blue: 28 / 255)
-    /// #695E57 — 4.5:1 even on its own 20% tint (bgSoft)
+    /// #695E57 — 4.5:1 even on its own tint (bgSoft)
     static let fgSecondary = Color(red: 105 / 255, green: 94 / 255, blue: 87 / 255)
     /// #998D85 — 3:1 on canvas, the floor for a de-emphasised but readable label
     static let fgRest = Color(red: 153 / 255, green: 141 / 255, blue: 133 / 255)
-    /// #E85C5C
-    static let fgAccent = Color(red: 232 / 255, green: 92 / 255, blue: 92 / 255)
     /// #2E8253 — 4.5:1 on surface
     static let fgPositive = Color(red: 46 / 255, green: 130 / 255, blue: 83 / 255)
-    /// #3A2A26
-    static let fgInverse = Color(red: 58 / 255, green: 42 / 255, blue: 38 / 255)
     /// Solid, not a black overlay: a 40% black read only 2.8:1 on canvas.
     static let fgMuted = fgSecondary
     /// #F0E4D8
     static let bgMuted = Color(red: 240 / 255, green: 228 / 255, blue: 216 / 255)
-    static let bgSoft = fgSecondary.opacity(0.2)
-    /// Plain day circle in the statistics calendar: lighter than bgSoft so the marked days stand out; its numbers still read 5:1.
-    static let calDay = fgSecondary.opacity(0.12)
+    /// Fill of every resting circle and chip: day pickers, unit toggle, calendar days.
+    static let bgSoft = fgSecondary.opacity(0.12)
+    /// Dim behind sheets.
+    static let scrim = Color.black.opacity(0.25)
     /// #FFF8F1
     static let surface = Color(red: 255 / 255, green: 248 / 255, blue: 241 / 255)
-    /// #FDF8F1
-    static let weightSurface = Color(red: 253 / 255, green: 248 / 255, blue: 241 / 255)
-    /// #FFFCFA
-    static let tabOn = Color(red: 255 / 255, green: 252 / 255, blue: 250 / 255)
-    /// #F6EDE0 at 80%
-    static let tabOff = Color(red: 246 / 255, green: 237 / 255, blue: 224 / 255).opacity(0.8)
     /// #F2E6DA
     static let chipFill = Color(red: 242 / 255, green: 230 / 255, blue: 218 / 255)
     /// #E8A09A
     static let borderAccent = Color(red: 232 / 255, green: 160 / 255, blue: 154 / 255)
-    static let white = Color.white
-    /// Outer stop of the workout-card radial — Figma 100:1252
-    static let dunePeach = canvas
-    /// #F4EBD5
-    static let duneSand = Color(red: 244 / 255, green: 235 / 255, blue: 213 / 255)
-    /// #CE7745
-    static let duneGlow = Color(red: 206 / 255, green: 119 / 255, blue: 69 / 255)
-    /// #F49E6D
-    static let duneGlowSoft = Color(red: 244 / 255, green: 158 / 255, blue: 109 / 255)
     /// #FBE2E1
     static let calToday = Color(red: 251 / 255, green: 226 / 255, blue: 225 / 255)
 
     static let strokeMuted = fgSecondary.opacity(0.2)
     static let strokeFree = fgSecondary.opacity(0.24)
     static let strokeFreeChip = fgSecondary.opacity(0.28)
-    static let strokeHairline = fgSecondary.opacity(0.12)
     static let todayRing = fgPrimary.opacity(0.35)
     static let gridWeak = fgPrimary.opacity(0.06)
     static let gridStrong = fgPrimary.opacity(0.12)
-    static let chartFill = fgAccent.opacity(0.16)
     static let noteTime = fgSecondary
 
     enum Space {

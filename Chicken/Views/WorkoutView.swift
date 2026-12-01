@@ -23,7 +23,7 @@ struct WorkoutView: View {
                         VStack(spacing: 8 * scale) {
                             Text("\(session.currentIndex + 1)/\(session.moves.count)")
                                 .font(.text(size: Theme.Size.callout * scale, relativeTo: .caption))
-                                .foregroundStyle(Theme.ink)
+                                .foregroundStyle(Theme.fgPrimary)
                                 .frame(maxWidth: .infinity)
                                 .contentTransition(.numericText())
                                 .monospacedDigit()
@@ -57,7 +57,7 @@ struct WorkoutView: View {
                     } label: {
                         Image(systemName: session.soundsEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
                             .font(.system(size: 15 * scale, weight: .semibold))
-                            .foregroundStyle(Theme.ink)
+                            .foregroundStyle(Theme.fgPrimary)
                             .frame(width: 40 * scale, height: 40 * scale)
                     }
                     .buttonStyle(.plain)
@@ -73,7 +73,7 @@ struct WorkoutView: View {
                 VStack(spacing: 7 * scale) {
                     Text("\(session.currentSet)")
                         .font(.heading(size: Theme.Size.display * scale, relativeTo: .largeTitle))
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(Theme.fgPrimary)
                         .minimumScaleFactor(0.4)
                         .lineLimit(1)
                         .monospacedDigit()

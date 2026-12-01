@@ -23,10 +23,10 @@ struct WorkoutControls: View {
                     .scaledToFit()
                     .frame(width: 30 * layoutScale, height: 30 * layoutScale)
                     .scaleEffect(x: -1)
-                    .foregroundStyle(canGoBack ? Theme.ink : Theme.fgRest)
+                    .foregroundStyle(canGoBack ? Theme.fgPrimary : Theme.fgRest)
                     .frame(width: side, height: side)
                     .background(
-                        canGoBack ? Theme.white : Theme.bgMuted,
+                        canGoBack ? Theme.surface : Theme.bgMuted,
                         in: RoundedRectangle(cornerRadius: corner, style: .continuous)
                     )
             }
@@ -49,7 +49,7 @@ struct WorkoutControls: View {
                 }
                 .frame(width: 40 * layoutScale, height: 40 * layoutScale)
                 .frame(width: pause, height: pause)
-                .background(Theme.white, in: RoundedRectangle(cornerRadius: pauseCorner, style: .continuous))
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: pauseCorner, style: .continuous))
             }
             .buttonStyle(.plain)
             .chickenShadow()
@@ -61,9 +61,9 @@ struct WorkoutControls: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 30 * layoutScale, height: 30 * layoutScale)
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.fgPrimary)
                     .frame(width: side, height: side)
-                    .background(Theme.white, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
             }
             .buttonStyle(.plain)
             .chickenShadow()

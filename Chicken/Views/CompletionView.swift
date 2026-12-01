@@ -20,7 +20,7 @@ struct CompletionView: View {
                     Text("I’ll charm you\ninto coming back!")
                         .font(.heading(size: Theme.Size.charm * scale, relativeTo: .title))
                         .lineSpacing(6 * scale)
-                        .foregroundStyle(Theme.charmInk)
+                        .foregroundStyle(Theme.fgPrimary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 373 * scale)
                         .padding(.horizontal, 16 * scale)
