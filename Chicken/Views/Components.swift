@@ -320,7 +320,7 @@ struct ChickenPlusButton: View {
                 .frame(width: Theme.Size.iconMd, height: Theme.Size.iconMd)
                 .frame(width: 51, height: 51)
                 .background(
-                    RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
                         .fill(Theme.surface)
                 )
                 .chickenShadow()

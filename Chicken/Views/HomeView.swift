@@ -1046,7 +1046,7 @@ struct HomeView: View {
                     Button("Read all") {
                         unreadNoteIDs.removeAll()
                     }
-                    .font(Theme.Text.callout)
+                    .font(Theme.Text.headline)
                     .foregroundStyle(Theme.fgSecondary)
                     .buttonStyle(.plain)
                 }
@@ -1131,7 +1131,7 @@ struct HomeView: View {
                         unreadNoteIDs.remove(note.id)
                         startWorkout()
                     }
-                    .font(Theme.Text.callout)
+                    .font(Theme.Text.headline)
                     .foregroundStyle(Theme.coral)
                     .buttonStyle(.plain)
                 }
@@ -1183,7 +1183,7 @@ struct HomeView: View {
 
                     SettingsGroup {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Weight")
+                            Text("Weight unit")
                                 .font(Theme.Text.headline)
                                 .foregroundStyle(Theme.fgPrimary)
                             WeightUnitPicker(unit: weightUnit) { weightUnit = $0 }
