@@ -115,6 +115,9 @@ private fun ValueRow(title: String, value: String? = null, onClick: (() -> Unit)
     }
 }
 
+/** The public privacy policy, also linked from the Google Play listing. */
+const val PRIVACY_POLICY_URL = "https://lizaelf.github.io/personal-chicken/privacy-policy.html"
+
 @Composable
 fun SettingsScreen(prefs: AppPrefs, noteCount: Int, onBack: () -> Unit, onNotifications: () -> Unit, onEditGoal: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 4.dp)) {
@@ -143,7 +146,11 @@ fun SettingsScreen(prefs: AppPrefs, noteCount: Int, onBack: () -> Unit, onNotifi
                 ToggleRow("Scroll haptics", prefs.scrollHapticsEnabled, prefs::setScrollHaptics)
                 ToggleRow("Test data", prefs.showSampleData, prefs::setSampleData)
             }
-            SettingsGroup { ValueRow("Version", "beta") }
+            SettingsGroup {
+                val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                ValueRow("Privacy policy", onClick = { uri.openUri(PRIVACY_POLICY_URL) })
+                ValueRow("Version", "beta")
+            }
         }
         Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
             BodyLabel("made by Lisa Pasichnyk", ChickenSize.callout, ChickenColors.fgSecondary)
