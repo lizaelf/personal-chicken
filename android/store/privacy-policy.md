@@ -1,8 +1,8 @@
 # Fit Coco — Privacy Policy
 
-_Last updated: [DATE]_
+_Last updated: December 2, 2026_
 
-Fit Coco is made by [DEVELOPER NAME]. This policy explains what the app does with your information.
+Fit Coco is made by Lisa Pasichnyk. This policy explains what the app does with your information.
 
 ## What the app stores
 When you use Fit Coco you may enter your weight, a goal weight, the days you want to train and your settings (units, sounds, haptics). The app also notes the days you finished a workout.
@@ -27,4 +27,4 @@ Fit Coco is not directed at children under 13 and does not knowingly collect dat
 If this policy changes, the new version will be posted at this address with a new date.
 
 ## Contact
-Questions: [CONTACT EMAIL]
+Questions: y.pasichnyk.ac@gmail.com
